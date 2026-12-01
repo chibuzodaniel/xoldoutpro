@@ -319,7 +319,7 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
                         placeholder=" "
                         value={code}
                         onChange={(e) => {
-                          const v = e.target.value.replace(/D/g, "").slice(0, 6);
+                          const v = e.target.value.replace(/\D/g, "").slice(0, 6);
                           setCode(v);
                           if (errors.code) check("code", v);
                         }}

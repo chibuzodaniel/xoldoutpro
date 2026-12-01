@@ -392,7 +392,7 @@ function AuthDialog({
                       label="6-digit code from your email"
                       type="text"
                       value={code}
-                      onChange={(v) => setCode(v.replace(/D/g, "").slice(0, 6))}
+                      onChange={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
                       rule={rules.code}
                       error={errors.code ?? ""}
                       setError={setErr("code")}

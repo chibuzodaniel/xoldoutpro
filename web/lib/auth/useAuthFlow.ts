@@ -24,7 +24,7 @@ export type AuthFailure = {
 export type AuthSuccess = { ok: true; name: string | null; go: () => void };
 export type AuthResult = AuthSuccess | AuthFailure;
 
-export const CODE_RE = /^d{6}$/;
+export const CODE_RE = /^\d{6}$/;
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
