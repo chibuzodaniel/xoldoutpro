@@ -124,7 +124,7 @@ export default function SignupPage() {
     e.preventDefault();
     if (!firebaseAuth) return toast.error("Firebase isn't configured yet. See .env.local.example.");
     if (!codeSent) return sendCode();
-    if (!/^d{6}$/.test(code)) return toast.error("Enter the 6-digit code from the email.");
+    if (!/^\d{6}$/.test(code.trim())) return toast.error("Enter the 6-digit code from the email.");
     setBusy(true);
     try {
       const addr = email.trim().toLowerCase();
@@ -239,7 +239,7 @@ export default function SignupPage() {
                 maxLength={6}
                 placeholder="6-digit code from your email"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/D/g, "").slice(0, 6))}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 className="rounded-lg border border-line bg-surface px-3 py-2 text-sm tracking-[0.3em] outline-none transition-colors duration-150 focus:border-red"
               />
               <button type="button" onClick={sendCode} disabled={busy} className="self-end text-[11px] font-semibold text-ink-3 disabled:opacity-50">
