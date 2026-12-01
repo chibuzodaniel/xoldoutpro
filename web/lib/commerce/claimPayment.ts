@@ -22,6 +22,15 @@ export type PaymentClaim = "claimed" | "late" | "alreadyProcessed";
  * a *successful* late result is accepted — a late failure has nothing to
  * undo. The caller has to re-take whatever the sweep released (stock hold,
  * billboard slot) before treating it as a normal success.
+ *
+ * Also after a processor-reported failure (fixed 2026-12-01): Bachs sends
+ * collection.failed for a declined card attempt, then collection.succeeded
+ * on the *same* charge when the buyer retries and it goes through. The old
+ * `webhookReceivedAt: null` condition dropped that success (a buyer, david101,
+ * was charged ₦500 and got nothing). The success is re-checked against the
+ * processor by every caller (verifyTransaction) before it gets here, and a
+ * failed order has released its holds exactly as a swept one has, so the
+ * same "late" recovery applies.
  */
 export async function claimPaymentForWebhook(paymentId: string, verified: VerifiedResult, rawPayload: unknown): Promise<PaymentClaim> {
   const data = {
@@ -35,7 +44,7 @@ export async function claimPaymentForWebhook(paymentId: string, verified: Verifi
   if (claim.count > 0) return "claimed";
 
   if (verified.status !== "successful") return "alreadyProcessed";
-  const late = await db.payment.updateMany({ where: { id: paymentId, status: "FAILED", webhookReceivedAt: null }, data });
+  const late = await db.payment.updateMany({ where: { id: paymentId, status: "FAILED" }, data });
   if (late.count === 0) return "alreadyProcessed";
 
   console.error(`Late payment success on payment ${paymentId} (charge ${verified.id}) — arrived after the hold sweep had already failed it; recovering.`);
