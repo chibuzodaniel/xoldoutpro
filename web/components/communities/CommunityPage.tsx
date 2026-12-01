@@ -12,6 +12,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { VerifiedBadge } from "@/components/profile/VerifiedBadge";
 import { JoinSheet, type CommunityPlan } from "@/components/communities/JoinSheet";
 import { MembershipCardSheet } from "@/components/communities/MembershipCardSheet";
+import { ReferralSheet } from "@/components/communities/ReferralSheet";
 import { ReportSheet, COMMUNITY_REPORT_REASONS } from "@/components/trust/ReportSheet";
 import { planPriceLabel } from "@/lib/communities/constants";
 import { CountryFlag } from "@/components/profile/CountryFlag";
@@ -41,6 +42,8 @@ type Detail = {
     isVerified: boolean;
     suspendedAt: string | null;
     isPrivate: boolean;
+    referralsEnabled?: boolean;
+    referralPercent?: number;
     memberCount: number;
     createdAt: string;
     creator: { handle: string; displayName: string; avatarUrl: string | null };
@@ -85,6 +88,8 @@ export function CommunityPage({ id }: { id: string }) {
   const [invite, setInvite] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [referOpen, setReferOpen] = useState(false);
+  const closeRefer = useCallback(() => setReferOpen(false), []);
   const closeCard = useCallback(() => setCardOpen(false), []);
   const closeJoin = useCallback(() => setJoinOpen(false), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -374,6 +379,7 @@ export function CommunityPage({ id }: { id: string }) {
         detailsPlaceholder="What happened? (optional)"
       />
       {m && <MembershipCardSheet open={cardOpen} onClose={closeCard} communityId={id} />}
+      {viewer.signedIn && !viewer.isOwner && <ReferralSheet open={referOpen} onClose={closeRefer} communityId={id} />}
 
       <BottomSheet open={menuOpen} onClose={closeMenu} title={c.name}>
         <button type="button" onClick={share} className="w-full px-5 py-4 text-left text-[16px] font-semibold hover:bg-surface-2">
@@ -383,6 +389,18 @@ export function CommunityPage({ id }: { id: string }) {
           <Link href={`/groups/${id}/manage`} onClick={closeMenu} className="block px-5 py-4 text-[16px] font-semibold hover:bg-surface-2">
             Manage community
           </Link>
+        )}
+        {viewer.signedIn && !viewer.isOwner && c.referralsEnabled && !c.suspendedAt && (
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setReferOpen(true);
+            }}
+            className="w-full px-5 py-4 text-left text-[16px] font-semibold hover:bg-surface-2"
+          >
+            Refer &amp; earn {c.referralPercent}%
+          </button>
         )}
         {viewer.signedIn && !viewer.isOwner && (
           <button

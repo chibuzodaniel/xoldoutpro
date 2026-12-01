@@ -17,6 +17,7 @@ const bodySchema = z.object({
     .or(z.literal("")),
   verificationToken: z.string().min(10).max(200),
   gateway: z.enum(["flutterwave", "monnify", "bachs"]).default("bachs"),
+  referralCode: z.string().trim().min(1).max(64).optional(),
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

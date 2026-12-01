@@ -16,6 +16,8 @@ const LEDGER_KIND_LABEL: Record<LedgerKind, string> = {
   SUBSCRIPTION_COMMISSION_FEE: "Platform commission on subscription",
   MEMBERSHIP_CREDIT: "Community membership",
   MEMBERSHIP_COMMISSION_FEE: "Platform commission on membership",
+  MEMBERSHIP_REFERRAL_CREDIT: "Membership referral commission",
+  MEMBERSHIP_REFERRAL_FEE: "Membership referral paid out",
   ROYALTY_SPLIT_FEE: "Featured artist royalty share",
   ROYALTY_SPLIT_CREDIT: "Royalty from a feature",
   COMMISSION_FEE: "Platform commission",

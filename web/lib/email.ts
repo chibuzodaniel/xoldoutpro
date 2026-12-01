@@ -704,3 +704,39 @@ export async function sendGuestMembershipEmail(input: {
   `;
   return sendEmail({ to: input.to, subject: `Your ${input.communityName} membership`, html: shell(body) });
 }
+
+/** Receipt for a membership bought while signed in (guests get sendGuestMembershipEmail instead). */
+export async function sendMembershipConfirmationEmail(input: {
+  to: string;
+  buyerName: string;
+  communityName: string;
+  planName: string;
+  amountKobo: number;
+  expiresAt: Date | null;
+  reference: string;
+  communityUrl: string;
+}): Promise<boolean> {
+  const firstName = input.buyerName.trim().split(" ")[0] || "there";
+  const until = input.expiresAt ? input.expiresAt.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" }) : "No expiry";
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:6px 0;color:${C.body};font-size:13px;">${k}</td><td style="padding:6px 0;color:${C.white};font-size:13px;font-weight:700;text-align:right;">${escapeHtml(v)}</td></tr>`;
+  const body = `
+    <tr><td style="padding:48px 40px 8px;text-align:center;">
+      ${iconCircle("X", C.red)}
+      <div style="color:${C.white};font-size:24px;font-weight:700;letter-spacing:-0.3px;margin-bottom:20px;">Welcome to ${escapeHtml(input.communityName)}</div>
+      <div style="color:${C.body};font-size:14px;line-height:22px;max-width:420px;margin:0 auto 20px;text-align:left;">
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName)},</p>
+        <p style="margin:0;">Your payment went through and your membership is active. Your digital membership card is in the community on XOLDOUT.</p>
+      </div>
+      <table role="presentation" style="max-width:420px;width:100%;margin:0 auto 28px;border-top:1px solid #2a2a2f;border-bottom:1px solid #2a2a2f;">
+        ${row("Community", input.communityName)}
+        ${row("Plan", input.planName)}
+        ${row("Amount paid", `₦${(input.amountKobo / 100).toLocaleString("en-NG")}`)}
+        ${row("Valid until", until)}
+        ${row("Payment reference", input.reference)}
+      </table>
+    </td></tr>
+    <tr><td style="padding:0 40px 40px;text-align:center;">${button(input.communityUrl, "Open the community")}</td></tr>
+  `;
+  return sendEmail({ to: input.to, subject: `Payment confirmed: ${input.communityName} membership`, html: shell(body) });
+}

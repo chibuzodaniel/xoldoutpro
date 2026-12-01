@@ -4,6 +4,8 @@ import { startProcessorCheckout, type Gateway } from "@/lib/commerce/processorCh
 import { COMMISSION_RATE } from "@/lib/commerce/constants";
 import { notifyUsers } from "@/lib/notifications/create";
 import { cycleDays, DAY_MS, isMembershipActive } from "@/lib/communities/constants";
+import { creditReferralInTx, markReferralFailed, recordPendingReferral } from "@/lib/communities/referrals";
+import { sendMembershipConfirmationEmail } from "@/lib/email";
 
 // Paid community memberships (v2, design/v2-prototype, 2026-11-09). Same
 // Payment/webhook pipeline as catalog subscriptions: a Payment with no Order,
@@ -43,12 +45,14 @@ export async function startMembershipCheckout(args: {
   autoRenew: boolean;
   gateway: Gateway;
   origin: string;
+  /** Code from a referral link (/join/<community>?ref=…); ignored if not eligible. */
+  referralCode?: string | null;
 }): Promise<{ checkoutUrl: string; paymentRef: string }> {
   const plan = await getJoinablePlan(args.groupId, args.planId, args.member.id);
   if (!plan || plan.priceKobo <= 0) throw new MembershipUnavailableError("This plan isn't available any more");
 
   const processorRef = `mem-${args.member.id}-${plan.id}-${Date.now()}`;
-  await db.payment.create({
+  const payment = await db.payment.create({
     data: {
       membershipUserId: args.member.id,
       membershipGroupId: args.groupId,
@@ -59,6 +63,15 @@ export async function startMembershipCheckout(args: {
       amountKobo: plan.priceKobo,
       status: "INITIATED",
     },
+    select: { id: true },
+  });
+  await recordPendingReferral({
+    code: args.referralCode,
+    groupId: args.groupId,
+    plan,
+    buyerId: args.member.id,
+    paymentId: payment.id,
+    amountKobo: plan.priceKobo,
   });
   const checkoutUrl = await startProcessorCheckout({
     gateway: args.gateway,
@@ -100,21 +113,34 @@ export async function finalizeMembershipPayment(
   verified: VerifiedResult,
   rawPayload: unknown,
 ): Promise<{ alreadyProcessed: boolean; activated: boolean }> {
-  const claim = await db.payment.updateMany({
-    where: { id: payment.id, status: "INITIATED" },
-    data: {
-      status: verified.status === "successful" ? "SUCCESSFUL" : "FAILED",
-      webhookReceivedAt: new Date(),
-      rawPayload: rawPayload as never,
-      providerTransactionId: String(verified.id),
-    },
-  });
-  if (claim.count === 0) return { alreadyProcessed: true, activated: false };
+  const data = {
+    status: verified.status === "successful" ? ("SUCCESSFUL" as const) : ("FAILED" as const),
+    webhookReceivedAt: new Date(),
+    rawPayload: rawPayload as never,
+    providerTransactionId: String(verified.id),
+  };
+  const claim = await db.payment.updateMany({ where: { id: payment.id, status: "INITIATED" }, data });
+  if (claim.count === 0) {
+    // A verified success after this payment was marked FAILED (Bachs sends
+    // collection.failed for a declined card attempt, then collection.succeeded
+    // on the same charge when the retry goes through — the same case as
+    // lib/commerce/claimPayment.ts, fixed 2026-12-01). Every other repeat
+    // delivery, and anything already refunded, is a no-op.
+    if (verified.status !== "successful") return { alreadyProcessed: true, activated: false };
+    const late = await db.payment.updateMany({ where: { id: payment.id, status: "FAILED", refundedAt: null }, data });
+    if (late.count === 0) return { alreadyProcessed: true, activated: false };
+    console.error(`Late membership payment success on payment ${payment.id} (charge ${verified.id}) — recovering.`);
+  }
 
   const userId = payment.membershipUserId;
   const groupId = payment.membershipGroupId;
   const planId = payment.membershipPlanId;
   if (!userId || !groupId || !planId || verified.status !== "successful" || verified.amountKobo !== payment.amountKobo) {
+    // Failed, or a wrong amount: no membership and no referral commission.
+    await markReferralFailed(db, payment.id);
+    if (verified.status === "successful") {
+      console.error(`Membership payment ${payment.id} paid ${verified.amountKobo} kobo against ${payment.amountKobo} expected — reconcile manually.`);
+    }
     return { alreadyProcessed: false, activated: false };
   }
 
@@ -147,25 +173,58 @@ export async function finalizeMembershipPayment(
     const owner = await tx.user.findUnique({ where: { id: group.creatorId }, select: { creatorPlan: true } });
     const rate = owner?.creatorPlan === "LIMITED" ? 0 : await getMembershipCommissionRate(tx);
     const commissionKobo = Math.round(payment.amountKobo * rate);
-    const base = { userId: group.creatorId, membershipGroupId: groupId, status: "AVAILABLE" as const, availableAt: null };
+    const base = { userId: group.creatorId, membershipGroupId: groupId, paymentId: payment.id, status: "AVAILABLE" as const, availableAt: null };
     await tx.walletLedgerEntry.createMany({
       data: [
         { ...base, amountKobo: payment.amountKobo, kind: "MEMBERSHIP_CREDIT" },
         ...(commissionKobo > 0 ? [{ ...base, amountKobo: -commissionKobo, kind: "MEMBERSHIP_COMMISSION_FEE" as const }] : []),
       ],
     });
-    return { ownerId: group.creatorId, groupName: group.name, planName: plan.name, renewed: Boolean(existing && existing.planId === planId), expiresAt };
+    // Referral split, out of the owner's net (lib/communities/referrals.ts).
+    const referral = await creditReferralInTx(tx, {
+      paymentId: payment.id,
+      paidKobo: payment.amountKobo,
+      ownerId: group.creatorId,
+      groupId,
+      ownerNetKobo: payment.amountKobo - commissionKobo,
+    });
+    return { ownerId: group.creatorId, groupName: group.name, planName: plan.name, renewed: Boolean(existing && existing.planId === planId), expiresAt, referral };
   });
   if (!result) return { alreadyProcessed: false, activated: false };
 
   // A guest checkout (lib/communities/guestJoin.ts): make the card and email the claim link.
   const paid = await db.payment.findUnique({ where: { id: payment.id }, select: { processorRef: true } });
-  if (paid?.processorRef.startsWith("gmem-")) {
+  const isGuest = Boolean(paid?.processorRef.startsWith("gmem-"));
+  if (isGuest && paid) {
     const { afterGuestMembershipPaid } = await import("@/lib/communities/guestJoin");
     await afterGuestMembershipPaid(paid.processorRef).catch((err) => console.error("guest membership follow-up failed", err));
   }
 
-  const member = await db.user.findUnique({ where: { id: userId }, select: { displayName: true, avatarUrl: true } });
+  const member = await db.user.findUnique({ where: { id: userId }, select: { displayName: true, avatarUrl: true, email: true } });
+  // Signed-in buyers get an emailed receipt too (guests already got theirs
+  // above, with the claim link). Not for automatic renewals, which have their own reminders.
+  const automatic = Boolean(rawPayload && typeof rawPayload === "object" && "automaticRenewal" in rawPayload);
+  if (!isGuest && !automatic && member?.email) {
+    void sendMembershipConfirmationEmail({
+      to: member.email,
+      buyerName: member.displayName,
+      communityName: result.groupName,
+      planName: result.planName,
+      amountKobo: payment.amountKobo,
+      expiresAt: result.expiresAt,
+      reference: String(verified.id),
+      communityUrl: `https://www.xoldout.app/groups/${groupId}`,
+    }).catch((err) => console.error("membership confirmation email failed", err));
+  }
+  if (result.referral && result.referral.commissionKobo > 0) {
+    await notifyUsers([result.referral.referrerUserId], {
+      kind: "SALE",
+      title: "You earned a referral commission",
+      body: `${member?.displayName ?? "Someone"} joined ${result.groupName} (${result.planName}) through your link · ₦${(result.referral.commissionKobo / 100).toLocaleString("en-NG")} added to your wallet.`,
+      url: "/wallet",
+      tag: `memref-${payment.id}`,
+    }).catch((err) => console.error("referral notification failed", err));
+  }
   await Promise.all([
     notifyUsers([result.ownerId], {
       kind: "SALE",

@@ -11,6 +11,7 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ManageGroupSheet } from "@/components/groups/ManageGroupSheet";
 import { OrganizerDashboard } from "@/components/communities/OrganizerDashboard";
+import { SalesReferrals } from "@/components/communities/SalesReferrals";
 import { PostingPermissions } from "@/components/communities/PostingPermissions";
 import { COMMUNITY_CATEGORIES, MAX_PLANS, MIN_PAID_PLAN_KOBO, PLAN_CYCLES } from "@/lib/communities/constants";
 
@@ -47,7 +48,7 @@ export default function ManageCommunityPage({ params }: { params: Promise<{ id: 
   const [meta, setMeta] = useState({ postPermission: "ALL_MEMBERS", visibility: "REQUEST_TO_JOIN", isVerified: false, verificationRequestedAt: null as string | null });
   const [saving, setSaving] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [tab, setTab] = useState<"overview" | "members" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "members" | "sales" | "settings">("overview");
   const bannerInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -200,7 +201,7 @@ export default function ManageCommunityPage({ params }: { params: Promise<{ id: 
         </div>
 
         <div role="tablist" className="-mb-4 flex gap-6 border-b border-line-soft">
-          {(["overview", "members", "settings"] as const).map((t) => (
+          {(["overview", "members", "sales", "settings"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -209,12 +210,13 @@ export default function ManageCommunityPage({ params }: { params: Promise<{ id: 
               onClick={() => setTab(t)}
               className={`-mb-px border-b-2 pb-2.5 text-[16px] font-semibold capitalize ${tab === t ? "border-red text-ink" : "border-transparent text-ink-3"}`}
             >
-              {t}
+              {t === "sales" ? "Sales & referrals" : t}
             </button>
           ))}
         </div>
 
-        {tab !== "settings" && <OrganizerDashboard communityId={id} view={tab} />}
+        {(tab === "overview" || tab === "members") && <OrganizerDashboard communityId={id} view={tab} />}
+        {tab === "sales" && <SalesReferrals communityId={id} />}
 
         {tab === "settings" && (
         <>

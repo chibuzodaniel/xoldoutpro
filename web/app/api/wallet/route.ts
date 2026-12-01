@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
               "SUBSCRIPTION_COMMISSION_FEE",
               "MEMBERSHIP_CREDIT",
               "MEMBERSHIP_COMMISSION_FEE",
+              "MEMBERSHIP_REFERRAL_CREDIT",
+              "MEMBERSHIP_REFERRAL_FEE",
             ],
           },
         },
@@ -97,6 +99,7 @@ export async function GET(req: NextRequest) {
           kind: true,
           amountKobo: true,
           createdAt: true,
+          membershipGroupId: true,
           order: {
             select: {
               isGift: true,
@@ -109,10 +112,19 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    // Membership refunds (2026-12-01) have no order: named after the community.
+    const membershipGroupIds = [...new Set(refundEntries.map((e) => (!e.order ? e.membershipGroupId : null)).filter((x): x is string => Boolean(x)))];
+    const groupNames = membershipGroupIds.length
+      ? new Map((await db.fanbaseGroup.findMany({ where: { id: { in: membershipGroupIds } }, select: { id: true, name: true } })).map((g) => [g.id, g.name]))
+      : new Map<string, string>();
     const refundHistory = refundEntries.map((e) => {
       const item = e.order?.items[0];
-      const reason =
-        e.order?.gift && (e.order.gift.status === "EXPIRED" || e.order.gift.status === "REFUNDED")
+      const membershipName = !e.order && e.membershipGroupId ? groupNames.get(e.membershipGroupId) : undefined;
+      const reason = membershipName
+        ? e.kind === "REFUND_CREDIT"
+          ? "Membership refunded by the organiser"
+          : "Membership refunded"
+        : e.order?.gift && (e.order.gift.status === "EXPIRED" || e.order.gift.status === "REFUNDED")
           ? "Gift wasn't claimed in time"
           : e.kind === "REFUND_CREDIT"
             ? "Sold out before your payment came through"
@@ -122,7 +134,7 @@ export async function GET(req: NextRequest) {
         direction: e.kind === "REFUND_CREDIT" ? ("IN" as const) : ("OUT" as const),
         amountKobo: e.amountKobo,
         createdAt: e.createdAt,
-        productTitle: item?.product.title ?? "(removed product)",
+        productTitle: membershipName ? `${membershipName} membership` : (item?.product.title ?? "(removed product)"),
         productType: item?.product.type ?? null,
         quantity: item?.quantity ?? 1,
         // Seller side only — whose purchase was reversed.
