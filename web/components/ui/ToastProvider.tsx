@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { ToastContainer, Zoom, toast, type ToastOptions } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -146,7 +147,7 @@ export function useToast() {
     // communicate to a user it should use the react toast" — this replaces
     // every native window.confirm(). Resolves true only on the confirm
     // button; Cancel, or the toast being dismissed any other way, is false.
-    // Stays up until answered (no auto-close, no click-anywhere dismiss).
+    // No auto-close; a tap outside it closes it as Cancel (ToastProvider).
     confirm: (message: string, options: ConfirmOptions = {}) =>
       new Promise<boolean>((resolve) => {
         let settled = false;
@@ -197,6 +198,20 @@ export function useToast() {
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  // Tapping anywhere outside a toast closes it (explicit ask, 2026-12-01) so
+  // nobody has to wait out the timer to carry on. For confirm / "Leaving
+  // XOLDOUT" that counts as Cancel / Stay (their onClose answers false).
+  // Plain toasts let the tap through to the page; blocking ones absorb it.
+  useEffect(() => {
+    function onPointerDown(e: PointerEvent) {
+      if (!document.querySelector(".Toastify__toast")) return;
+      if (e.target instanceof Element && e.target.closest(".Toastify__toast-container")) return;
+      toast.dismiss();
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
+
   return (
     <>
       {children}
