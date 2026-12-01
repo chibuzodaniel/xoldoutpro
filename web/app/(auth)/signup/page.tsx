@@ -104,7 +104,7 @@ export default function SignupPage() {
 
   async function sendCode() {
     const addr = email.trim().toLowerCase();
-    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/d/.test(password)) {
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       return toast.error("Use a password of at least 8 characters, with a letter and a number.");
     }
     setBusy(true);
