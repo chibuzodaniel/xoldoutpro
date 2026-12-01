@@ -7,23 +7,41 @@ import { returnTo } from "@/lib/returnTo";
 import { useInstallGuide } from "@/components/pwa/InstallGuideProvider";
 import "@/app/(auth)/join.css";
 
-// /signup and /login (xoldout-signup.html, explicit ask 2026-11-16): one card
-// with Create account / Sign in tabs, Google first, floating-label fields,
-// a password strength meter, and a "You're in" screen before going on.
-// Styles: app/(auth)/join.css, scoped under .xj.
+// /signup and /login (explicit ask 2026-11-16; rebuilt 2026-12-01 to the new
+// design, xoldOutpro/"WhatsApp Image 2026-11-30 at 19.03.24.jpeg"): XO mark +
+// wordmark, "Monetize your talent", one card with Create account / Sign in
+// pill tabs, Google first, icon fields (email, password with show/hide), the
+// password rule as a plain hint, and a "You're in" screen before going on.
+// No name field in the new design: the account starts with the part of the
+// email before the @, and onboarding (where every new account goes next)
+// asks for the display name. Styles: app/(auth)/join.css, scoped under .xj.
 
 type Mode = "signup" | "signin";
-type FieldName = "name" | "email" | "pass" | "code";
+type FieldName = "email" | "pass" | "code";
 
-function score(p: string) {
-  let s = 0;
-  if (p.length >= 8) s++;
-  if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++;
-  if (/\d/.test(p)) s++;
-  if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s++;
-  return p ? Math.max(s, 1) : 0;
-}
-const HINTS = ["At least 8 characters, with a letter and a number", "Too short — add more characters", "Okay — add a number or capital letter", "Good", "Strong"];
+const PASSWORD_HINT = "At least 8 characters, with a letter and a number";
+
+const Icon = {
+  mail: (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M4 7l8 6 8-6" />
+    </svg>
+  ),
+  lock: (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 018 0v2.5" />
+      <circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+  key: (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
+      <path d="M9 12l2 2 4-4" />
+    </svg>
+  ),
+};
 
 export function JoinCard({ initialMode }: { initialMode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -35,7 +53,6 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
   const flow = useAuthFlow(next);
   const installGuide = useInstallGuide();
 
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -49,15 +66,16 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
   const [codeFor, setCodeFor] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const codeRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
-  const focusField = (f: FieldName) => (f === "name" ? nameRef : f === "email" ? emailRef : f === "code" ? codeRef : passRef).current?.focus();
+  const focusField = (f: FieldName) => (f === "email" ? emailRef : f === "code" ? codeRef : passRef).current?.focus();
 
   const up = mode === "signup";
-  const ruleFor = (f: FieldName) => (f === "name" ? rules.name : f === "email" ? rules.email : f === "code" ? rules.code : up ? rules.newPassword : rules.password);
-  const values: Record<FieldName, string> = { name, email, pass, code };
+  const ruleFor = (f: FieldName) => (f === "email" ? rules.email : f === "code" ? rules.code : up ? rules.newPassword : rules.password);
+  const values: Record<FieldName, string> = { email, pass, code };
   const codeSent = up && codeFor !== null && codeFor === email.trim().toLowerCase();
+  // Starting name until onboarding asks for the real one.
+  const nameFromEmail = email.trim().split("@")[0].slice(0, 80) || "XOLDOUT fan";
 
   function check(f: FieldName, v = values[f]) {
     const msg = ruleFor(f)(v);
@@ -83,8 +101,8 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
   function fail(r: AuthFailure) {
     setBusy(null);
     if (r.code === "deleted" && r.deletedHandle) return setDeleted(r.deletedHandle);
-    if (r.field) setErrors((e) => ({ ...e, [r.field!.name === "password" ? "pass" : r.field!.name]: r.field!.message }));
-    if (r.field?.name === "code") return;
+    if (r.field && r.field.name !== "code") setErrors((e) => ({ ...e, [r.field!.name === "password" ? "pass" : r.field!.name]: r.field!.message }));
+    if (r.field?.name === "code") return setErrors((e) => ({ ...e, code: r.field!.message }));
     setBanner({
       kind: "err",
       text: r.code === "email_taken" ? "That email already has an account." : r.message,
@@ -101,21 +119,22 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
     e.preventDefault();
     if (busy) return;
     setBanner(null);
-    const fields: FieldName[] = up ? ["name", "email", "pass"] : ["email", "pass"];
+    const fields: FieldName[] = ["email", "pass"];
     const bad = fields.filter((f) => !check(f));
     if (bad.length) return focusField(bad[0]);
     if (up && !codeSent) return sendCode();
     if (up && !check("code")) return focusField("code");
     setBusy("form");
-    const r = up ? await flow.signUp(name, email, pass, code) : await flow.signIn(email, pass);
+    const r = up ? await flow.signUp(nameFromEmail, email, pass, code) : await flow.signIn(email, pass);
     if (!r.ok) return fail(r);
     setBusy(null);
-    finish(r.name ?? (up ? name : null), up, r.go);
+    // A new email account's name is only a placeholder from the email, so no "You're in, <name>".
+    finish(up ? null : r.name, up, r.go);
   }
 
   async function sendCode() {
     setBusy("form");
-    const r = await flow.sendSignupCode(name, email);
+    const r = await flow.sendSignupCode(nameFromEmail, email);
     if (!r.ok) return fail(r);
     setBusy(null);
     setCode("");
@@ -141,18 +160,23 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
     setBanner({ kind: r.ok ? "info" : "err", text: r.ok ? `Reset link sent to ${email.trim()} if it has an account. Check your inbox.` : r.message });
   }
 
-  const s = score(pass);
-  const fieldClass = (f: FieldName, hidden = false) => `field ${f === "pass" ? "tall" : ""} ${hidden ? "hide" : ""} ${errors[f] ? "invalid" : touched[f] && values[f] ? "valid" : ""}`;
+  const fieldClass = (f: FieldName) => `field ${errors[f] ? "invalid" : touched[f] && values[f] ? "valid" : ""}`;
+  const cta = up ? (codeSent ? "Verify and create account" : "Send code") : "Sign in";
 
   return (
     <div className="xj">
+      <span className="deco deco-top" aria-hidden />
+      <span className="deco deco-bottom" aria-hidden />
       <main className="wrap">
-        <div className="brand">
-          <Link href="/" className="logo" style={{ color: "inherit", textDecoration: "none" }}>
-            XOLD<i>OUT</i>
-          </Link>
-        </div>
+        <Link href="/" className="brand" aria-label="XOLDOUT home">
+          <span className="mark">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static logo, already small */}
+            <img src="/xoldout-icon-transparent.png" alt="" />
+          </span>
+          <span className="wordmark">XOLDOUT</span>
+        </Link>
 
+        <p className="eyebrow">Monetize your talent</p>
         <h1 className="tagline">
           {up ? (
             <>
@@ -167,7 +191,7 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
 
         <section className="card">
           {deleted ? (
-            <div className="done show" style={{ display: "block" }}>
+            <div className="done show">
               <h2>You deleted this account</h2>
               <p>It&apos;s still within its 45-day recovery window, so you can get it back.</p>
               <Link className="cta" href={`/recoveraccount/${deleted}`} style={{ textDecoration: "none" }}>
@@ -182,7 +206,7 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
                 </svg>
               </div>
               <h2>{done.title}</h2>
-              <p>Taking you to your feed…</p>
+              <p>{up ? "Let's set up your profile…" : "Taking you to your feed…"}</p>
               <button className="cta" type="button" onClick={done.go}>
                 Continue
               </button>
@@ -223,29 +247,12 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
               )}
 
               <form noValidate onSubmit={submit}>
-                <div className={fieldClass("name", !up)}>
-                  <div className="box">
-                    <input
-                      ref={nameRef}
-                      id="xj-name"
-                      type="text"
-                      autoComplete="name"
-                      placeholder=" "
-                      value={name}
-                      tabIndex={up ? undefined : -1}
-                      onChange={(e) => {
-                        setName(e.target.value);
-                        if (errors.name) check("name", e.target.value);
-                      }}
-                      onBlur={() => name && check("name")}
-                    />
-                    <label htmlFor="xj-name">Full name</label>
-                  </div>
-                  <div className="msg">{errors.name}</div>
-                </div>
-
                 <div className={fieldClass("email")}>
                   <div className="box">
+                    <span className="ico">{Icon.mail}</span>
+                    <label htmlFor="xj-email" className="sr">
+                      Email
+                    </label>
                     <input
                       ref={emailRef}
                       id="xj-email"
@@ -254,8 +261,9 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
                       autoCapitalize="none"
                       spellCheck={false}
                       autoComplete="email"
-                      placeholder=" "
+                      placeholder="Email"
                       value={email}
+                      aria-invalid={errors.email ? true : undefined}
                       onChange={(e) => {
                         setEmail(e.target.value);
                         if (errors.email) check("email", e.target.value);
@@ -263,52 +271,49 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
                       }}
                       onBlur={() => email && check("email")}
                     />
-                    <label htmlFor="xj-email">Email</label>
                   </div>
                   <div className="msg">{errors.email}</div>
                 </div>
 
                 <div className={fieldClass("pass")}>
                   <div className="box">
+                    <span className="ico">{Icon.lock}</span>
+                    <label htmlFor="xj-pass" className="sr">
+                      Password
+                    </label>
                     <input
                       ref={passRef}
                       id="xj-pass"
                       type={showPass ? "text" : "password"}
                       autoComplete={up ? "new-password" : "current-password"}
-                      placeholder=" "
+                      placeholder="Password"
                       value={pass}
+                      aria-invalid={errors.pass ? true : undefined}
+                      aria-describedby={up ? "xj-pass-hint" : undefined}
                       onChange={(e) => {
                         setPass(e.target.value);
                         if (errors.pass) check("pass", e.target.value);
                       }}
                       onBlur={() => pass && check("pass")}
                     />
-                    <label htmlFor="xj-pass">Password</label>
-                    <button className="eye" type="button" aria-label={showPass ? "Hide password" : "Show password"} onClick={() => setShowPass((v) => !v)}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
-                        <circle cx="12" cy="12" r="3" />
+                    <button className="eye" type="button" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass((v) => !v)}>
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" />
+                        <circle cx="12" cy="12" r="3.2" />
                         {showPass && <line x1="3" y1="3" x2="21" y2="21" />}
                       </svg>
                     </button>
                   </div>
-                  {up && (
-                    <>
-                      <div className="strength" data-s={s}>
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                      <div className="hint">{HINTS[pass && pass.length < 8 ? 1 : s]}</div>
-                    </>
-                  )}
-                  <div className="msg">{errors.pass}</div>
+                  {errors.pass ? <div className="msg">{errors.pass}</div> : up && <div id="xj-pass-hint" className="hint">{PASSWORD_HINT}</div>}
                 </div>
 
                 {codeSent && (
                   <div className={fieldClass("code")}>
                     <div className="box">
+                      <span className="ico">{Icon.key}</span>
+                      <label htmlFor="xj-code" className="sr">
+                        6-digit code from your email
+                      </label>
                       <input
                         ref={codeRef}
                         id="xj-code"
@@ -316,15 +321,15 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
                         inputMode="numeric"
                         autoComplete="one-time-code"
                         maxLength={6}
-                        placeholder=" "
+                        placeholder="6-digit code from your email"
                         value={code}
+                        aria-invalid={errors.code ? true : undefined}
                         onChange={(e) => {
                           const v = e.target.value.replace(/\D/g, "").slice(0, 6);
                           setCode(v);
                           if (errors.code) check("code", v);
                         }}
                       />
-                      <label htmlFor="xj-code">6-digit code from your email</label>
                     </div>
                     <div className="msg">{errors.code}</div>
                     <div className="row">
@@ -345,26 +350,20 @@ export function JoinCard({ initialMode }: { initialMode: Mode }) {
 
                 <button className={`cta ${busy === "form" ? "loading" : ""}`} type="submit" disabled={Boolean(busy)}>
                   <span className="spin" />
-                  <span>{up ? (codeSent ? "Verify and create account" : "Send code") : "Sign in"}</span>
+                  <span>{cta}</span>
                 </button>
               </form>
 
-              {up && (
-                <p className="legal">
-                  By continuing you agree to our <Link href="/legal/terms">Terms</Link> and <Link href="/legal/privacy">Privacy Policy</Link>.
-                </p>
-              )}
+              <p className="legal">
+                By continuing you agree to our <Link href="/legal/terms">Terms</Link> and <Link href="/legal/privacy">Privacy Policy</Link>.
+              </p>
             </div>
           )}
         </section>
 
         {/* The install steps lived on the old sign-up page (explicit ask); kept as one quiet link. */}
-        <p className="legal install" style={{ marginTop: 22 }}>
-          <button
-            type="button"
-            onClick={() => (installGuide.canInstall ? installGuide.promptInstall() : installGuide.open())}
-            style={{ background: "none", border: 0, color: "#fff", textDecoration: "underline", font: "inherit", cursor: "pointer" }}
-          >
+        <p className="install">
+          <button type="button" onClick={() => (installGuide.canInstall ? installGuide.promptInstall() : installGuide.open())}>
             Install the XOLDOUT app on your phone
           </button>
         </p>

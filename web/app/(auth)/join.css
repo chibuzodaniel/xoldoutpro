@@ -1,73 +1,99 @@
+/* /signup and /login (components/auth/JoinCard.tsx). Rebuilt 2026-12-01 to
+   the new design (xoldOutpro/"WhatsApp Image 2026-11-30 at 19.03.24.jpeg"):
+   black page with red angled shapes, XO mark + wordmark, "Monetize your
+   talent", bold sans headline with a grey tail, a dark rounded card with red
+   pill tabs, a white Google button, icon fields and a red pill button.
+   Everything is scoped under .xj. Fits one phone screen (see the media
+   queries at the end). */
 .xj{--red:#E5140D; --red-dim:#b80f09;
-    --bg:#000; --panel:#141414; --line:#2a2a2a;
-    --text:#fff; --muted:#9a9a9a; --error:#ff6b64; --ok:#3ddc84;
+    --bg:#000; --panel:#0b0b0b; --field:#050505; --line:#262626; --line-2:#333;
+    --text:#fff; --muted:#a3a3a3; --dim:#7a7a7a; --error:#ff6b64; --ok:#3ddc84;
     color-scheme: dark;}
 .xj, .xj *{box-sizing:border-box;margin:0}
-.xj{min-height:100%}
-.xj{background:var(--bg);color:var(--text);
+.xj{position:relative;min-height:100dvh;overflow:hidden;
+    background:var(--bg);color:var(--text);
     font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
     display:flex;justify-content:center;align-items:flex-start;
-    padding:20px 16px 40px;
+    padding:28px 20px 32px;
     -webkit-font-smoothing:antialiased;}
-.xj .wrap{width:100%;max-width:420px}
-.xj .brand{display:flex;align-items:center;justify-content:space-between;
-    padding:6px 4px 28px;}
-.xj .logo{font-weight:900;font-size:22px;letter-spacing:.02em}
-.xj .logo i{font-style:normal;color:var(--red)}
-.xj .tagline{font-size:30px;line-height:1.08;font-weight:800;letter-spacing:-.02em;
-    margin:0 4px 26px;}
-.xj .tagline span{color:var(--muted);font-weight:700}
-.xj .card{background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:20px}
+.xj .wrap{position:relative;z-index:1;width:100%;max-width:440px}
+
+/* Red angled shapes behind everything (top right, with a softer echo bottom left). */
+.xj .deco{position:absolute;pointer-events:none;z-index:0}
+.xj .deco-top{top:-40px;right:-70px;width:min(360px,62vw);height:min(420px,70vw);
+    background:
+      linear-gradient(135deg, rgba(229,20,13,.95), rgba(140,6,4,.55) 55%, transparent 75%);
+    clip-path:polygon(38% 0, 100% 0, 100% 62%, 62% 100%, 46% 84%, 80% 50%, 30% 0);
+    filter:drop-shadow(0 0 30px rgba(229,20,13,.35));}
+.xj .deco-top::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(135deg, rgba(255,60,50,.55), rgba(229,20,13,0) 60%);
+    clip-path:polygon(62% 0, 100% 0, 100% 34%, 86% 48%, 70% 32%, 82% 20%);}
+.xj .deco-bottom{bottom:-80px;left:-90px;width:260px;height:260px;border-radius:50%;
+    background:radial-gradient(circle, rgba(229,20,13,.28), transparent 65%);}
+
+/* Brand: XO mark + wordmark. The icon file has wide transparent margins, so it's cropped by its box. */
+.xj .brand{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin:0 2px 22px}
+.xj .mark{position:relative;width:48px;height:36px;overflow:hidden;flex-shrink:0}
+/* The mark sits a little right of centre in its file (about 27%–77% across, 30%–67% down). */
+.xj .mark img{position:absolute;left:50%;top:50%;width:92px;height:92px;transform:translate(calc(-50% - 2px),-50%);display:block}
+.xj .wordmark{font-weight:800;font-size:21px;letter-spacing:.06em}
+
+.xj .eyebrow{color:var(--muted);font-size:17px;letter-spacing:.08em;margin:0 2px 12px}
+.xj .tagline{font-size:40px;line-height:1.04;font-weight:800;letter-spacing:-.035em;margin:0 2px 26px;max-width:12.5em}
+.xj .tagline span{color:#8f8f8f}
+
+.xj .card{background:linear-gradient(180deg, rgba(20,20,20,.92), rgba(8,8,8,.96));
+    border:1px solid var(--line);border-radius:30px;padding:16px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);backdrop-filter:blur(6px);}
+
 .xj .tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;
-    background:#000;border-radius:999px;padding:4px;margin-bottom:18px;}
-.xj .tabs button{position:relative;z-index:1;background:none;border:0;color:var(--muted);
-    font:inherit;font-weight:700;font-size:15px;padding:12px 0;border-radius:999px;cursor:pointer;
+    background:#000;border:1px solid #161616;border-radius:999px;padding:4px;margin-bottom:12px;}
+.xj .tabs button{position:relative;z-index:1;background:none;border:0;color:#d4d4d4;
+    font:inherit;font-weight:700;font-size:17px;padding:14px 0;border-radius:999px;cursor:pointer;
     transition:color .25s;}
 .xj .tabs button[aria-selected="true"]{color:#fff}
 .xj .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);
-    background:var(--red);border-radius:999px;transition:transform .3s cubic-bezier(.3,.9,.3,1);}
+    background:var(--red);border-radius:999px;box-shadow:0 6px 20px rgba(229,20,13,.35);
+    transition:transform .3s cubic-bezier(.3,.9,.3,1);}
 .xj .tabs[data-mode="signin"] .pill{transform:translateX(100%)}
-.xj .google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
+
+.xj .google{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;
     background:#fff;color:#111;border:0;border-radius:999px;
-    font:inherit;font-weight:700;font-size:16px;padding:15px;cursor:pointer;
+    font:inherit;font-weight:700;font-size:17px;padding:16px;cursor:pointer;
     transition:transform .15s, opacity .2s;}
 .xj .google:active{transform:scale(.98)}
-.xj .google svg{width:20px;height:20px}
-.xj .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0}
+.xj .google svg{width:22px;height:22px}
+
+.xj .or{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:14px;margin:18px 0}
 .xj .or::before,.xj .or::after{content:"";flex:1;height:1px;background:var(--line)}
-.xj .field{margin-bottom:12px;overflow:hidden;transition:max-height .35s ease, opacity .25s, margin .35s}
-.xj .field.hide{max-height:0!important;opacity:0;margin:0;pointer-events:none}
-.xj .field{max-height:100px}
-.xj .box{position:relative;background:#000;border:1.5px solid var(--line);border-radius:18px;
-    transition:border-color .2s, box-shadow .2s;}
-.xj .box:focus-within{border-color:#fff}
+
+/* Fields: icon on the left, placeholder as the label (a hidden <label> keeps it accessible). */
+.xj .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.xj .field{margin-bottom:12px}
+.xj .box{position:relative;display:flex;align-items:center;background:var(--field);
+    border:1px solid var(--line-2);border-radius:999px;transition:border-color .2s, box-shadow .2s;}
+.xj .box:focus-within{border-color:#8a8a8a;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
 .xj .field.invalid .box{border-color:var(--error)}
-.xj .field.valid .box{border-color:#2f6b49}
-.xj .box input{width:100%;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px;
-    padding:22px 48px 8px 16px;border-radius:18px;}
-.xj .box label{position:absolute;left:16px;top:17px;font-size:16px;color:var(--muted);pointer-events:none;
-    transition:all .18s ease;transform-origin:left top;}
-.xj .box input:focus + label,.xj .box input:not(:placeholder-shown) + label{top:8px;font-size:12px}
-.xj .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);
-    background:none;border:0;color:var(--muted);cursor:pointer;padding:10px;border-radius:50%;}
+.xj .ico{display:flex;padding-left:22px;color:#e5e5e5}
+.xj .ico svg,.xj .eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.xj .box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:17px;
+    padding:20px 16px 20px 16px;border-radius:999px;}
+.xj .box input::placeholder{color:var(--dim)}
+.xj .eye{display:flex;background:none;border:0;color:#e5e5e5;cursor:pointer;padding:12px 18px 12px 8px;border-radius:999px}
 .xj .eye:hover{color:#fff}
-.xj .eye svg{width:20px;height:20px;display:block}
-.xj .msg{font-size:13px;color:var(--error);min-height:0;padding:6px 6px 0;display:none}
-.xj .field.invalid .msg{display:block}
-.xj .strength{display:flex;gap:4px;padding:8px 6px 0}
-.xj .strength i{flex:1;height:4px;border-radius:4px;background:var(--line);transition:background .25s}
-.xj .strength[data-s="1"] i:nth-child(-n+1){background:var(--error)}
-.xj .strength[data-s="2"] i:nth-child(-n+2){background:#f5a524}
-.xj .strength[data-s="3"] i:nth-child(-n+3){background:#c6e03d}
-.xj .strength[data-s="4"] i{background:var(--ok)}
-.xj .hint{font-size:12px;color:var(--muted);padding:4px 6px 0}
-.xj .row{display:flex;justify-content:flex-end;margin:-2px 4px 14px}
+.xj .msg{font-size:13px;color:var(--error);padding:7px 6px 0}
+.xj .msg:empty{display:none}
+.xj .hint{font-size:13.5px;color:var(--muted);padding:9px 6px 0}
+
+.xj .row{display:flex;justify-content:flex-end;margin:0 6px 12px}
 .xj .row a{color:var(--muted);font-size:14px;text-decoration:none;cursor:pointer}
 .xj .row a:hover{color:#fff}
-.xj .row.hide{display:none}
+.xj .field .row{margin:8px 6px 0}
+
 .xj .cta{width:100%;margin-top:6px;background:var(--red);color:#fff;border:0;border-radius:999px;
-    font:inherit;font-weight:800;font-size:17px;padding:16px;cursor:pointer;
+    font:inherit;font-weight:700;font-size:18px;padding:18px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:10px;
+    box-shadow:0 10px 30px rgba(229,20,13,.25);
     transition:background .2s, transform .15s;}
 .xj .cta:hover{background:var(--red-dim)}
 .xj .cta:active{transform:scale(.98)}
@@ -76,13 +102,19 @@
     border-top-color:#fff;animation:xj-s .7s linear infinite;display:none;}
 .xj .loading .spin{display:inline-block}
 @keyframes xj-s{to{transform:rotate(360deg)}}
-.xj .banner{display:none;border-radius:16px;padding:12px 14px;font-size:14px;margin-bottom:14px;line-height:1.35;}
-.xj .banner.err{display:block;background:#2a0f0e;color:var(--error);border:1px solid #4a1b19}
-.xj .banner.info{display:block;background:#10231a;color:var(--ok);border:1px solid #1d4430}
+
+.xj .banner{border-radius:18px;padding:12px 14px;font-size:14px;margin-bottom:12px;line-height:1.35;}
+.xj .banner.err{background:#2a0f0e;color:var(--error);border:1px solid #4a1b19}
+.xj .banner.info{background:#10231a;color:var(--ok);border:1px solid #1d4430}
 .xj .banner button{background:none;border:0;color:#fff;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
-.xj .legal{font-size:12px;color:var(--muted);text-align:center;margin:16px 10px 0;line-height:1.5}
-.xj .legal a{color:#fff}
-.xj .done{display:none;text-align:center;padding:26px 8px 10px}
+
+.xj .legal{font-size:13.5px;color:var(--muted);text-align:center;margin:16px 8px 4px;line-height:1.5}
+.xj .legal a{color:#fff;text-decoration:none}
+.xj .legal a:hover{text-decoration:underline}
+.xj .install{text-align:center;margin-top:22px}
+.xj .install button{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:15px;cursor:pointer}
+
+.xj .done{display:none;text-align:center;padding:24px 8px 10px}
 .xj .done.show{display:block}
 .xj .check{width:76px;height:76px;border-radius:50%;background:var(--red);margin:0 auto 18px;
     display:grid;place-items:center;animation:xj-pop .45s cubic-bezier(.3,1.6,.5,1);}
@@ -92,56 +124,42 @@
 @keyframes xj-draw{to{stroke-dashoffset:0}}
 .xj .done h2{font-size:26px;font-weight:800;letter-spacing:-.01em;margin-bottom:8px}
 .xj .done p{color:var(--muted);margin-bottom:22px;font-size:15px}
-.xj .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);
-    background:#fff;color:#000;border-radius:999px;padding:12px 20px;font-weight:700;font-size:14px;
-    transition:transform .35s cubic-bezier(.3,1,.3,1);z-index:9;max-width:90vw;}
-.xj .toast.show{transform:translate(-50%,0)}
 .xj :focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.xj, .xj *{animation:none!important;transition:none!important}
-}
-@media (min-width:600px){.xj{align-items:center}
-}
+@media (prefers-reduced-motion:reduce){.xj, .xj *{animation:none!important;transition:none!important}}
+@media (min-width:600px){.xj{align-items:center}}
 
-.xj .field.tall{max-height:170px}
-/* Fit on one screen on phones and short windows (explicit ask, 2026-11-16): tighter spacing, same look. */
+/* Phones and short windows: same look, tighter, so it fits one screen (explicit ask, 2026-11-16). */
 @media (max-width:600px), (max-height:860px){
-  .xj{padding:12px 16px 16px;align-items:center}
-  .xj .brand{padding:0 4px 12px}
-  .xj .logo{font-size:20px}
-  .xj .tagline{font-size:23px;margin:0 4px 14px}
-  .xj .card{padding:14px;border-radius:24px}
-  .xj .tabs{margin-bottom:12px}
-  .xj .tabs button{padding:9px 0;font-size:14px}
-  .xj .google{padding:11px;font-size:15px}
-  .xj .or{margin:10px 0}
-  .xj .field{margin-bottom:8px}
-  .xj .box input{padding:19px 44px 6px 14px;font-size:16px}
-  .xj .box label{top:14px;left:14px;font-size:15px}
-  .xj .box input:focus + label,.xj .box input:not(:placeholder-shown) + label{top:6px;font-size:11px}
-  .xj .strength{padding-top:6px}
-  .xj .hint{font-size:11.5px;padding-top:3px}
-  .xj .row{margin:-2px 4px 8px}
-  .xj .cta{padding:13px;font-size:16px;margin-top:4px}
-  .xj .legal{margin-top:10px;font-size:11.5px}
-  .xj .banner{padding:9px 12px;margin-bottom:10px;font-size:13px}
-  .xj .done{padding:14px 6px 6px}
-  .xj .install{margin-top:12px!important}
+  .xj{padding:18px 16px 16px}
+  .xj .brand{margin-bottom:14px}
+  .xj .eyebrow{font-size:15px;margin-bottom:8px}
+  .xj .tagline{font-size:32px;margin-bottom:18px}
+  .xj .card{padding:12px;border-radius:26px}
+  .xj .tabs{margin-bottom:10px}
+  .xj .tabs button{padding:11px 0;font-size:16px}
+  .xj .google{padding:13px;font-size:16px}
+  .xj .or{margin:12px 0;font-size:13px}
+  .xj .field{margin-bottom:9px}
+  .xj .box input{padding:16px 14px;font-size:16px}
+  .xj .ico{padding-left:18px}
+  .xj .hint{font-size:12.5px;padding-top:7px}
+  .xj .cta{padding:15px;font-size:17px}
+  .xj .legal{margin-top:12px;font-size:12.5px}
+  .xj .install{margin-top:14px}
+  .xj .install button{font-size:14px}
 }
 /* Very short screens (iPhone SE and similar). */
 @media (max-height:700px){
-  .xj{padding:6px 14px 0}
-  .xj .brand{padding:0 4px 6px}
-  .xj .tagline{font-size:19px;margin:0 4px 10px}
-  .xj .card{padding:12px}
-  .xj .tabs{margin-bottom:10px}
-  .xj .google{padding:9px}
-  .xj .or{margin:8px 0;font-size:12px}
-  .xj .field{margin-bottom:6px}
-  .xj .box input{padding:17px 44px 5px 14px}
-  .xj .box label{top:12px}
-  .xj .box input:focus + label,.xj .box input:not(:placeholder-shown) + label{top:4px}
-  .xj .strength{padding-top:5px}
-  .xj .cta{padding:11px}
+  .xj{padding:10px 14px 8px}
+  .xj .brand{margin-bottom:8px}
+  .xj .eyebrow{font-size:14px;margin-bottom:6px}
+  .xj .tagline{font-size:26px;margin-bottom:12px}
+  .xj .tabs button{padding:9px 0}
+  .xj .google{padding:11px}
+  .xj .or{margin:9px 0}
+  .xj .field{margin-bottom:7px}
+  .xj .box input{padding:13px 12px}
+  .xj .cta{padding:13px}
   .xj .legal{margin-top:8px}
-  .xj .install{margin-top:4px!important}
+  .xj .install{margin-top:8px}
 }
