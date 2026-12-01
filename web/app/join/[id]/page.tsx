@@ -28,6 +28,8 @@ const loadCommunity = cache(async (idOrHandle: string) => {
       bannerUrl: true,
       joinHeadline: true,
       joinBenefits: true,
+      referralsEnabled: true,
+      referralPercent: true,
       plans: { where: { archivedAt: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
     },
   });
@@ -102,7 +104,7 @@ export default async function JoinCommunityPage({ params }: { params: Promise<{ 
           </section>
         )}
 
-        <JoinCheckout community={{ id: c.id, name: c.name }} plans={c.plans} />
+        <JoinCheckout community={{ id: c.id, name: c.name }} plans={c.plans} referrals={{ enabled: c.referralsEnabled, percent: c.referralPercent }} />
       </div>
     </main>
   );

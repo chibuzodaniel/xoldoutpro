@@ -61,11 +61,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }));
     const sum = (list: { kind: string; _sum: { amountKobo: number | null } }[], kind: string) =>
       list.find((l) => l.kind === kind)?._sum.amountKobo ?? 0;
+    // Net is every membership row of the owner's for this community: credits,
+    // XOLDOUT's commission, referral commissions paid out and refunds (2026-12-01).
     const revenue = viewer.isOwner
       ? {
           grossKobo: sum(ledger, "MEMBERSHIP_CREDIT"),
           commissionKobo: -sum(ledger, "MEMBERSHIP_COMMISSION_FEE"),
-          netKobo: sum(ledger, "MEMBERSHIP_CREDIT") + sum(ledger, "MEMBERSHIP_COMMISSION_FEE"),
+          referralKobo: -sum(ledger, "MEMBERSHIP_REFERRAL_FEE"),
+          refundedKobo: -sum(ledger, "REFUND_DEBIT"),
+          netKobo: ledger.reduce((s, l) => s + (l._sum.amountKobo ?? 0), 0),
           last30GrossKobo: sum(ledger30, "MEMBERSHIP_CREDIT"),
         }
       : null;

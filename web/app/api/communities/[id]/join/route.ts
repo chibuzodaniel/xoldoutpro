@@ -17,6 +17,8 @@ const bodySchema = z.object({
   autoRenew: z.boolean().default(true),
   gateway: z.enum(["flutterwave", "monnify", "bachs"]).default("bachs"),
   inviteCode: z.string().trim().max(20).optional(),
+  // A membership referral link's code (lib/communities/referrals.ts).
+  referralCode: z.string().trim().min(1).max(64).optional(),
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -120,6 +122,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       autoRenew: body.autoRenew,
       gateway: body.gateway,
       origin: req.nextUrl.origin,
+      referralCode: body.referralCode,
     });
     return NextResponse.json({ status: "CHECKOUT", checkoutUrl, ref: paymentRef });
   } catch (err) {

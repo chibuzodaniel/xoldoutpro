@@ -10,6 +10,7 @@ import { notifyUsersAfterResponse } from "@/lib/notifications/create";
 import { isMembershipActive, membershipState } from "@/lib/communities/constants";
 import { getJoinablePlan, MembershipUnavailableError } from "@/lib/communities/payments";
 import { ensureCardCode } from "@/lib/communities/card";
+import { recordPendingReferral } from "@/lib/communities/referrals";
 
 // Guest membership checkout (explicit ask, 2026-11-16): JOIN COMMUNITY → plans
 // → guest checkout (name, email, optional phone) → pay → card → create account
@@ -52,6 +53,8 @@ export async function startGuestMembership(args: {
   verificationToken: string;
   gateway: Gateway;
   origin: string;
+  /** Code from a referral link (lib/communities/referrals.ts); ignored if not eligible. */
+  referralCode?: string | null;
 }): Promise<{ status: "JOINED"; token: string } | { status: "CHECKOUT"; token: string; checkoutUrl: string; ref: string }> {
   const email = args.email.trim().toLowerCase();
   const name = args.name.trim();
@@ -100,7 +103,7 @@ export async function startGuestMembership(args: {
   }
 
   const ref = `gmem-${user.id}-${plan.id}-${Date.now()}`;
-  await db.payment.create({
+  const payment = await db.payment.create({
     data: {
       membershipUserId: user.id,
       membershipGroupId: args.groupId,
@@ -112,8 +115,10 @@ export async function startGuestMembership(args: {
       amountKobo: plan.priceKobo,
       status: "INITIATED",
     },
+    select: { id: true },
   });
   await db.guestMembershipClaim.create({ data: { ...claim, paymentRef: ref } });
+  await recordPendingReferral({ code: args.referralCode, groupId: args.groupId, plan, buyerId: user.id, paymentId: payment.id, amountKobo: plan.priceKobo });
   const checkoutUrl = await startProcessorCheckout({
     gateway: args.gateway,
     txRef: ref,

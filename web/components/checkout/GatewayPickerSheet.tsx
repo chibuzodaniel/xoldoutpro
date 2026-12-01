@@ -14,7 +14,7 @@ type Props = {
 // file can't drift out of sync with useGatewayCheckout.ts's own idea of
 // what's actually usable; re-adding either later is a one-line change to
 // that array, not this one.
-const LABELS: Record<Gateway, { label: string; description: string }> = {
+export const LABELS: Record<Gateway, { label: string; description: string }> = {
   bachs: { label: "Bachs", description: "Card, bank transfer" },
   flutterwave: { label: "Flutterwave", description: "Card, bank transfer, USSD" },
   monnify: { label: "Monnify", description: "Card, bank transfer" },

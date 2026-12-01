@@ -11,6 +11,7 @@ type PlatformFinancials = {
   paidKobo: number;
   ambassadorCommissionsKobo: number;
   promoterPayoutsKobo: number;
+  membershipReferralPayoutsKobo?: number;
   billboardRevenueKobo: number;
   refundedKobo: number;
   revenueByType: Record<string, number>;
@@ -70,6 +71,10 @@ export function PlatformFinancePanel() {
             <div className="flex items-center justify-between py-2 text-xs">
               <span className="text-ink-3">Ticket promoter payouts</span>
               <span>{formatNairaFull(financials.promoterPayoutsKobo)}</span>
+            </div>
+            <div className="flex items-center justify-between py-2 text-xs">
+              <span className="text-ink-3">Membership referral payouts</span>
+              <span>{formatNairaFull(financials.membershipReferralPayoutsKobo ?? 0)}</span>
             </div>
             <div className="flex items-center justify-between py-2 text-xs">
               <span className="text-ink-3">Billboard revenue</span>

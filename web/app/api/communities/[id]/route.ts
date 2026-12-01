@@ -33,6 +33,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         rules: true,
         joinHeadline: true,
         joinBenefits: true,
+        referralsEnabled: true,
+        referralPercent: true,
         inviteCode: true,
         isFeatured: true,
         suspendedAt: true,

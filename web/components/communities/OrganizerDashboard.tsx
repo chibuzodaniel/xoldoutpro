@@ -34,7 +34,7 @@ type Dashboard = {
     expiringSoon: number;
     byPlan: { id: string; name: string; active: number }[];
   };
-  revenue: { grossKobo: number; commissionKobo: number; netKobo: number; last30GrossKobo: number } | null;
+  revenue: { grossKobo: number; commissionKobo: number; referralKobo?: number; refundedKobo?: number; netKobo: number; last30GrossKobo: number } | null;
   members: MemberRow[];
   applications: Application[];
 };
@@ -108,6 +108,8 @@ export function OrganizerDashboard({ communityId, view }: { communityId: string;
               {stat("XOLDOUT commission", naira(data.revenue.commissionKobo))}
               {stat("Your earnings", naira(data.revenue.netKobo), "Already in your wallet")}
               {stat("Last 30 days", naira(data.revenue.last30GrossKobo))}
+              {(data.revenue.referralKobo ?? 0) > 0 && stat("Referral commissions", naira(data.revenue.referralKobo ?? 0), "Paid to people who referred buyers")}
+              {(data.revenue.refundedKobo ?? 0) > 0 && stat("Refunded", naira(data.revenue.refundedKobo ?? 0))}
             </div>
           </div>
         )}

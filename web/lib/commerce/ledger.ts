@@ -488,6 +488,27 @@ async function netOfClawbacks(client: Prisma.TransactionClient | typeof db, kind
 }
 
 /**
+ * Membership referral commissions (2026-12-01), net of refund clawbacks —
+ * reported apart from ticket promoters. A clawback is written with the same
+ * (paymentId, userId) as the credit it reverses (lib/communities/refunds.ts),
+ * and a referrer is never the community's owner, so matching on that pair is exact.
+ */
+async function membershipReferralNetKobo(client: Prisma.TransactionClient | typeof db) {
+  const credits = await client.walletLedgerEntry.findMany({
+    where: { kind: "MEMBERSHIP_REFERRAL_CREDIT" },
+    select: { paymentId: true, userId: true, amountKobo: true },
+  });
+  const keyed = credits.filter((c): c is typeof c & { paymentId: string } => Boolean(c.paymentId));
+  if (keyed.length === 0) return 0;
+  const clawbacks = await client.walletLedgerEntry.findMany({
+    where: { kind: "REFUND_DEBIT", OR: keyed.map((c) => ({ paymentId: c.paymentId, userId: c.userId })) },
+    select: { paymentId: true, userId: true, amountKobo: true },
+  });
+  const clawbackByKey = new Map(clawbacks.map((c) => [`${c.paymentId}:${c.userId}`, c.amountKobo]));
+  return keyed.reduce((sum, c) => sum + c.amountKobo + (clawbackByKey.get(`${c.paymentId}:${c.userId}`) ?? 0), 0);
+}
+
+/**
  * Platform-wide financial overview for the moderator dashboard — "everything
  * concerning finance" (explicit ask), not just the four headline figures.
  *
@@ -557,6 +578,7 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
     coinTopUpCashTotal,
     liveCreditTotal,
     xgEarnedKobo,
+    membershipReferralRows,
   ] = await Promise.all([
       client.walletLedgerEntry.aggregate({ where: { kind: { in: ["COMMISSION_FEE", "TIP_COMMISSION_FEE"] } }, _sum: { amountKobo: true } }),
       client.walletLedgerEntry.aggregate({ where: { kind: { in: ["SALE_CREDIT", "TIP_CREDIT"] } }, _sum: { amountKobo: true } }),
@@ -604,6 +626,7 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
         _sum: { amountKobo: true },
       }),
       getTotalXgEarnedKobo(client),
+      membershipReferralNetKobo(client),
     ]);
 
   const revenueByType: Record<string, number> = {};
@@ -629,6 +652,7 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
     paidKobo: paidTotal._sum.amountKobo ?? 0,
     ambassadorCommissionsKobo,
     promoterPayoutsKobo,
+    membershipReferralPayoutsKobo: membershipReferralRows,
     revenueByType,
     payoutsByStatus,
     // A refunded order can have up to three REFUND_DEBIT rows (seller,
