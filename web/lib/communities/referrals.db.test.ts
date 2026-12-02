@@ -158,6 +158,39 @@ describe("membership referrals", () => {
   });
 });
 
+describe("membership Buyer Pays Fee", () => {
+  it("charges the price plus the service charge, nets the owner the full price, and pays the referral on the price", async () => {
+    const s = await setup({ percent: 10 });
+    await db.user.update({ where: { id: s.owner.id }, data: { creatorPlan: "BUYER_PAYS_FEE" } });
+    const { getCreatorPlanSettings } = await import("@/lib/commerce/creatorPlans");
+    const fee = Math.round((PRICE * (await getCreatorPlanSettings()).buyerPaysFeePercent) / 100);
+
+    const payment = await checkout(s);
+    expect(payment).toMatchObject({ amountKobo: PRICE + fee, membershipFeeKobo: fee });
+    expect((await finalizeMembershipPayment(payment, ok(PRICE + fee), {})).activated).toBe(true);
+
+    const referral = Math.round(PRICE * 0.1);
+    expect(await ledgerSum(s.referrer.id, s.group.id)).toBe(referral);
+    // 100% of the price for the community, less the referral it chose to pay.
+    expect(await ledgerSum(s.owner.id, s.group.id)).toBe(PRICE - referral);
+    const commission = await db.walletLedgerEntry.findFirstOrThrow({ where: { paymentId: payment.id, kind: "MEMBERSHIP_COMMISSION_FEE" } });
+    expect(commission.amountKobo).toBe(-fee);
+
+    // A refund gives the member back everything they paid.
+    expect(await refundMembershipPayment({ groupId: s.group.id, paymentId: payment.id, actorId: s.owner.id })).toEqual({ toWallet: false });
+    expect(refundCharge).toHaveBeenCalledWith("bachs", expect.any(String), PRICE + fee);
+    expect(await ledgerSum(s.owner.id, s.group.id)).toBe(0);
+    expect(await ledgerSum(s.referrer.id, s.group.id)).toBe(0);
+  });
+
+  it("leaves other owners' members paying just the price", async () => {
+    const s = await setup();
+    await db.user.update({ where: { id: s.owner.id }, data: { creatorPlan: "UNLIMITED" } });
+    const payment = await checkout(s);
+    expect(payment).toMatchObject({ amountKobo: PRICE, membershipFeeKobo: null });
+  });
+});
+
 describe("membership refunds", () => {
   it("refunds through the processor, reverses the referral, ends the membership, exactly once", async () => {
     const s = await setup();

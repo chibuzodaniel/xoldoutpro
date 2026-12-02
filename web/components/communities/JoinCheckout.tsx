@@ -74,10 +74,13 @@ export function JoinCheckout({
   community,
   plans,
   referrals,
+  serviceFeePercent,
 }: {
   community: { id: string; name: string };
   plans: JoinPlan[];
   referrals?: { enabled: boolean; percent: number };
+  /** Buyer Pays Fee communities (2026-12-02): % added on top of the price at checkout. */
+  serviceFeePercent?: number | null;
 }) {
   const router = useRouter();
   const { appUser, loading } = useAuth();
@@ -249,6 +252,10 @@ export function JoinCheckout({
 
   const needsAccount = Boolean(plan?.requiresApproval);
   const isFree = plan?.priceKobo === 0;
+  // Same rounding as the server's membershipCharge (lib/communities/payments.ts).
+  const feeKobo = plan && !isFree && serviceFeePercent ? Math.round((plan.priceKobo * serviceFeePercent) / 100) : 0;
+  const totalKobo = (plan?.priceKobo ?? 0) + feeKobo;
+  const totalLabel = `₦${(totalKobo / 100).toLocaleString("en-NG")}`;
   const barLabel = !plan ? "" : needsAccount ? "Apply to join" : isFree ? "Join for free" : "Checkout";
   const showBar = Boolean(plan) && !loading && !(appUser && member);
   const gatewayLabel =
@@ -352,6 +359,7 @@ export function JoinCheckout({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] text-ink-3">{plan.name}</span>
               <span className="block font-serif text-[22px] font-bold leading-tight">{planPriceLabel(plan)}</span>
+              {feeKobo > 0 && <span className="block text-[11.5px] text-ink-3">+ {serviceFeePercent}% service charge at checkout</span>}
             </span>
             <button type="button" onClick={openCheckout} className="shrink-0 rounded-full bg-red px-6 py-3.5 text-[15px] font-bold text-white">
               {barLabel} →
@@ -372,6 +380,7 @@ export function JoinCheckout({
               {row("Membership", plan.name)}
               {row("Duration", durationLabel(plan))}
               {row("Price", planPriceLabel(plan))}
+              {feeKobo > 0 && row(`Service charge (${serviceFeePercent}%)`, `₦${(feeKobo / 100).toLocaleString("en-NG")}`)}
               {referral && referralCode &&
                 row(
                   "Referred by",
@@ -380,13 +389,13 @@ export function JoinCheckout({
                   </span>,
                 )}
               {!isFree && row("Payment method", gatewayLabel)}
-              <div className="mt-1 border-t border-line-soft">{row("Total payable", isFree ? "Free" : `₦${(plan.priceKobo / 100).toLocaleString("en-NG")}`, true)}</div>
+              <div className="mt-1 border-t border-line-soft">{row("Total payable", isFree ? "Free" : totalLabel, true)}</div>
             </div>
 
             {loading ? null : appUser ? (
               <>
                 <button type="button" disabled={busy} onClick={signedInJoin} className="w-full rounded-full bg-red px-5 py-4 text-[17px] font-extrabold uppercase tracking-wide text-white disabled:opacity-50">
-                  {busy ? "Processing…" : needsAccount ? "Apply to join" : isFree ? "Join now" : `Pay now · ₦${(plan.priceKobo / 100).toLocaleString("en-NG")}`}
+                  {busy ? "Processing…" : needsAccount ? "Apply to join" : isFree ? "Join now" : `Pay now · ${totalLabel}`}
                 </button>
                 <p className="text-center text-[12.5px] text-ink-3">Signed in as {appUser.displayName}. The membership goes on this account.</p>
               </>
@@ -458,7 +467,7 @@ export function JoinCheckout({
                 />
                 {error && <p className="rounded-2xl border border-red/40 bg-red/10 px-4 py-3 text-[14px] text-red-soft">{error}</p>}
                 <button type="submit" disabled={busy || code.length !== 6} className="w-full rounded-full bg-red px-5 py-4 text-[17px] font-extrabold uppercase tracking-wide text-white disabled:opacity-50">
-                  {busy ? "Please wait…" : isFree ? "Join now" : `Pay now · ₦${(plan.priceKobo / 100).toLocaleString("en-NG")}`}
+                  {busy ? "Please wait…" : isFree ? "Join now" : `Pay now · ${totalLabel}`}
                 </button>
                 <button type="button" disabled={busy} onClick={sendCode} className="text-[13px] font-semibold text-ink-3 disabled:opacity-50">
                   Send a new code

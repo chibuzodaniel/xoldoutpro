@@ -5,6 +5,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { JoinCheckout, type JoinPlan } from "@/components/communities/JoinCheckout";
+import { membershipFeePercent } from "@/lib/communities/payments";
 
 // A community's join page (explicit ask, 2026-11-16): JOIN COMMUNITY lands
 // here, never on sign-up. Headline, description, membership benefits, then
@@ -30,10 +31,13 @@ const loadCommunity = cache(async (idOrHandle: string) => {
       joinBenefits: true,
       referralsEnabled: true,
       referralPercent: true,
+      creatorId: true,
       plans: { where: { archivedAt: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
     },
   });
   if (!group) return null;
+  // Buyer Pays Fee communities: the service charge members pay on top (shown in checkout).
+  const serviceFeePercent = await membershipFeePercent(group.creatorId);
   const counts = await db.membership.groupBy({
     by: ["planId"],
     where: { groupId: group.id, planId: { not: null }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
@@ -52,7 +56,7 @@ const loadCommunity = cache(async (idOrHandle: string) => {
       spotsLeft: p.capacity == null ? null : Math.max(0, p.capacity - used),
     };
   });
-  return { ...group, plans };
+  return { ...group, plans, serviceFeePercent };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -104,7 +108,12 @@ export default async function JoinCommunityPage({ params }: { params: Promise<{ 
           </section>
         )}
 
-        <JoinCheckout community={{ id: c.id, name: c.name }} plans={c.plans} referrals={{ enabled: c.referralsEnabled, percent: c.referralPercent }} />
+        <JoinCheckout
+          community={{ id: c.id, name: c.name }}
+          plans={c.plans}
+          referrals={{ enabled: c.referralsEnabled, percent: c.referralPercent }}
+          serviceFeePercent={c.serviceFeePercent}
+        />
       </div>
     </main>
   );

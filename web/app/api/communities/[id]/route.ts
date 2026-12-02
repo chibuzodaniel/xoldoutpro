@@ -7,6 +7,7 @@ import { getObjectBuffer, putObjectBuffer, publicUrlFor } from "@/lib/storage/r2
 import { resizeBanner } from "@/lib/images";
 import { canOpenChannel, COMMUNITY_CATEGORIES, isMembershipActive } from "@/lib/communities/constants";
 import { ensureDefaultChannels, getViewer, newInviteCode } from "@/lib/communities/server";
+import { membershipFeePercent } from "@/lib/communities/payments";
 
 // One community (v2, design/v2-prototype): header info, channels (with the
 // latest message and whether the viewer can open each), plans (with spots
@@ -87,7 +88,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     { id: "general", name: "General", kind: "DISCUSSION", planIds: [] as string[], canOpen: viewer.isActiveMember, last: showPreviews ? preview("general") : null },
   ];
 
+  // Buyer Pays Fee communities (2026-12-02): the % members pay on top, for the renew/pay sheet.
+  const serviceFeePercent = plans.some((p) => p.priceKobo > 0) ? await membershipFeePercent(group.creatorId) : null;
+
   return NextResponse.json({
+    serviceFeePercent,
     community: {
       ...group,
       // Only admins see the invite code.
