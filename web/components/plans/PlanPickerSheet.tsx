@@ -47,7 +47,8 @@ function plans(s: Settings) {
       value: "UNLIMITED" as const,
       title: "Unlimited",
       description: `Enjoy a flat ${unlimited}% platform fee on each transaction, with no limits.`,
-      chips: [`${unlimited}% platform fee`, "Unlimited transactions"],
+      // "Unlimited transactions" wrapped onto a second line on phones (2026-12-02 screenshot).
+      chips: [`${unlimited}% platform fee`, "Unlimited sales"],
       popular: false,
     },
     {
