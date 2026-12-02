@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser, AuthError } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { setCreatorPlan, activateOrRenewLimitedPlan, getCreatorPlanSettings } from "@/lib/commerce/creatorPlans";
+import { getCommissionRates } from "@/lib/commerce/ledger";
 
 /**
  * Current plan + everything the client needs to render plan state (cap
@@ -14,16 +15,18 @@ import { setCreatorPlan, activateOrRenewLimitedPlan, getCreatorPlanSettings } fr
 export async function GET(req: NextRequest) {
   try {
     const { user } = await requireUser(req);
-    const [settings, liveProductCount] = await Promise.all([
+    const [settings, liveProductCount, rates] = await Promise.all([
       getCreatorPlanSettings(),
       db.product.count({ where: { creatorId: user.id, status: { not: "DELETED" } } }),
+      getCommissionRates(),
     ]);
     return NextResponse.json({
       plan: user.creatorPlan,
       limitedUploadsUsed: user.limitedUploadsUsed,
       buyerPaysFeeBonusSlots: user.buyerPaysFeeBonusSlots,
       liveProductCount,
-      settings,
+      // The Unlimited plan's cut on a music sale (PlanPickerSheet's "N% platform fee").
+      settings: { ...settings, unlimitedCommissionPercent: Math.round(rates.RELEASE * 100) },
     });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });
