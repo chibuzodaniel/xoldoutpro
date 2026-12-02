@@ -12,13 +12,15 @@ type PlatformFinancials = {
   ambassadorCommissionsKobo: number;
   promoterPayoutsKobo: number;
   membershipReferralPayoutsKobo?: number;
+  communityGrossKobo?: number;
+  communityFeeKobo?: number;
   billboardRevenueKobo: number;
   refundedKobo: number;
   revenueByType: Record<string, number>;
   payoutsByStatus: Record<string, { count: number; amountKobo: number }>;
 };
 
-const PRODUCT_TYPE_LABEL: Record<string, string> = { RELEASE: "Music", BEAT: "Beats", EVENT: "Events", MERCH: "Merch", TIP: "Fan tips" };
+const PRODUCT_TYPE_LABEL: Record<string, string> = { RELEASE: "Music", BEAT: "Beats", EVENT: "Events", MERCH: "Merch", TIP: "Fan tips", MEMBERSHIP: "Community memberships" };
 const PAYOUT_STATUS_LABEL: Record<string, string> = {
   PENDING: "Pending",
   PROCESSING: "Processing",
@@ -56,7 +58,8 @@ export function PlatformFinancePanel() {
         <>
           <div className="grid grid-cols-2 gap-2 mb-2">
             <StatTile label="Revenue" value={formatNairaFull(financials.platformRevenueKobo)} />
-            <StatTile label="Net income" value={formatNairaFull(financials.netIncomeKobo)} />
+            {/* Renamed from "Net income" (explicit ask, 2026-12-02): it's every sale, tip and membership, gross. */}
+            <StatTile label="Gross revenue" value={formatNairaFull(financials.netIncomeKobo)} />
           </div>
           <div className="grid grid-cols-2 gap-2 mb-4">
             <StatTile label="Owing" value={formatNairaFull(financials.owingKobo)} />
@@ -64,6 +67,14 @@ export function PlatformFinancePanel() {
           </div>
 
           <div className="flex flex-col divide-y divide-line-soft border-y border-line-soft mb-4">
+            <div className="flex items-center justify-between py-2 text-xs">
+              <span className="text-ink-3">Community memberships (gross)</span>
+              <span>{formatNairaFull(financials.communityGrossKobo ?? 0)}</span>
+            </div>
+            <div className="flex items-center justify-between py-2 text-xs">
+              <span className="text-ink-3">Community platform fee</span>
+              <span>{formatNairaFull(financials.communityFeeKobo ?? 0)}</span>
+            </div>
             <div className="flex items-center justify-between py-2 text-xs">
               <span className="text-ink-3">Ambassador commissions paid</span>
               <span>{formatNairaFull(financials.ambassadorCommissionsKobo)}</span>

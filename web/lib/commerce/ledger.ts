@@ -579,9 +579,13 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
     liveCreditTotal,
     xgEarnedKobo,
     membershipReferralRows,
+    communityGross,
   ] = await Promise.all([
-      client.walletLedgerEntry.aggregate({ where: { kind: { in: ["COMMISSION_FEE", "TIP_COMMISSION_FEE"] } }, _sum: { amountKobo: true } }),
-      client.walletLedgerEntry.aggregate({ where: { kind: { in: ["SALE_CREDIT", "TIP_CREDIT"] } }, _sum: { amountKobo: true } }),
+      // Community memberships count too (2026-12-02: they were missing from
+      // Revenue and Net income): MEMBERSHIP_COMMISSION_FEE is XOLDOUT's cut,
+      // MEMBERSHIP_CREDIT the gross a member paid.
+      client.walletLedgerEntry.aggregate({ where: { kind: { in: ["COMMISSION_FEE", "TIP_COMMISSION_FEE", "MEMBERSHIP_COMMISSION_FEE"] } }, _sum: { amountKobo: true } }),
+      client.walletLedgerEntry.aggregate({ where: { kind: { in: ["SALE_CREDIT", "TIP_CREDIT", "MEMBERSHIP_CREDIT"] } }, _sum: { amountKobo: true } }),
       client.walletLedgerEntry.aggregate({ _sum: { amountKobo: true } }),
       client.payout.aggregate({ where: { status: "PAID" }, _sum: { amountKobo: true } }),
       netOfClawbacks(client, "AMBASSADOR_COMMISSION"),
@@ -602,7 +606,7 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
       // commission component, by construction, with no way for the two to
       // drift apart again.
       client.walletLedgerEntry.findMany({
-        where: { kind: { in: ["COMMISSION_FEE", "TIP_COMMISSION_FEE"] } },
+        where: { kind: { in: ["COMMISSION_FEE", "TIP_COMMISSION_FEE", "MEMBERSHIP_COMMISSION_FEE"] } },
         select: {
           kind: true,
           amountKobo: true,
@@ -627,11 +631,12 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
       }),
       getTotalXgEarnedKobo(client),
       membershipReferralNetKobo(client),
+      client.walletLedgerEntry.aggregate({ where: { kind: "MEMBERSHIP_CREDIT" }, _sum: { amountKobo: true } }),
     ]);
 
   const revenueByType: Record<string, number> = {};
   for (const row of commissionRows) {
-    const type = row.kind === "TIP_COMMISSION_FEE" ? "TIP" : row.order?.items[0]?.product.type;
+    const type = row.kind === "TIP_COMMISSION_FEE" ? "TIP" : row.kind === "MEMBERSHIP_COMMISSION_FEE" ? "MEMBERSHIP" : row.order?.items[0]?.product.type;
     if (!type) continue;
     revenueByType[type] = (revenueByType[type] ?? 0) - row.amountKobo;
   }
@@ -653,6 +658,9 @@ export async function getPlatformFinancials(client: Prisma.TransactionClient | t
     ambassadorCommissionsKobo,
     promoterPayoutsKobo,
     membershipReferralPayoutsKobo: membershipReferralRows,
+    // Community memberships on their own: what members paid, and XOLDOUT's fee on it.
+    communityGrossKobo: communityGross._sum.amountKobo ?? 0,
+    communityFeeKobo: revenueByType.MEMBERSHIP ?? 0,
     revenueByType,
     payoutsByStatus,
     // A refunded order can have up to three REFUND_DEBIT rows (seller,
