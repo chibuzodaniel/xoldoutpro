@@ -10,6 +10,8 @@ import { db } from "@/lib/db";
 const schema = z
   .object({
     promotersOpen: z.boolean().optional(),
+    // Open referral links (2026-12-02): approve anyone who asks, straight away.
+    promoterAutoApprove: z.boolean().optional(),
     promoterPayType: z.enum(["PERCENT", "FLAT"]).optional(),
     promoterMinPercent: z.number().int().min(1).max(100).optional(),
     promoterMaxPercent: z.number().int().min(1).max(100).optional(),
@@ -37,6 +39,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id },
         data: {
           promotersOpen: body.promotersOpen,
+          promoterAutoApprove: body.promoterAutoApprove,
           promoterPayType: body.promoterPayType,
           promoterMinPercent: body.promoterMinPercent,
           promoterMaxPercent: body.promoterMaxPercent,

@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const [event, viewer] = await Promise.all([
     db.event.findUnique({
       where: { id },
-      select: { status: true, creatorId: true, promotersOpen: true, promoterPayType: true, promoterMinPercent: true, promoterMaxPercent: true, promoterFlatKobo: true },
+      select: { status: true, creatorId: true, promotersOpen: true, promoterAutoApprove: true, promoterPayType: true, promoterMinPercent: true, promoterMaxPercent: true, promoterFlatKobo: true },
     }),
     getOptionalUser(req),
   ]);
@@ -22,6 +22,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     : null;
   return NextResponse.json({
     open: event.promotersOpen,
+    // Open links: "Get my link" is approved at once (2026-12-02).
+    instant: event.promotersOpen && event.promoterAutoApprove,
     payType: event.promoterPayType,
     minPercent: event.promoterMinPercent,
     maxPercent: event.promoterMaxPercent,

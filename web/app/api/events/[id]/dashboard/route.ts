@@ -17,6 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         creatorId: true,
         startsAt: true,
         promotersOpen: true,
+        promoterAutoApprove: true,
         promoterPayType: true,
         promoterMinPercent: true,
         promoterMaxPercent: true,

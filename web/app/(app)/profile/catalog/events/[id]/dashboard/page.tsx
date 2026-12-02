@@ -19,6 +19,7 @@ type Data = {
     title: string;
     startsAt: string;
     promotersOpen: boolean;
+    promoterAutoApprove?: boolean;
     promoterPayType: "PERCENT" | "FLAT";
     promoterMinPercent: number;
     promoterMaxPercent: number;
@@ -71,6 +72,7 @@ export default function EventDashboardPage() {
   const [eventLimit, setEventLimit] = useState("");
   const [tierLimits, setTierLimits] = useState<Record<string, string>>({});
   const [promOpen, setPromOpen] = useState(false);
+  const [autoApprove, setAutoApprove] = useState(false);
   const [payType, setPayType] = useState<"PERCENT" | "FLAT">("PERCENT");
   const [minPct, setMinPct] = useState("5");
   const [maxPct, setMaxPct] = useState("20");
@@ -95,6 +97,7 @@ export default function EventDashboardPage() {
     setEventLimit(d.event.maxPerBuyer ? String(d.event.maxPerBuyer) : "");
     setTierLimits(Object.fromEntries(d.tiers.map((t) => [t.productId, t.maxPerBuyer ? String(t.maxPerBuyer) : ""])));
     setPromOpen(d.event.promotersOpen);
+    setAutoApprove(Boolean(d.event.promoterAutoApprove));
     setPayType(d.event.promoterPayType);
     setMinPct(String(d.event.promoterMinPercent));
     setMaxPct(String(d.event.promoterMaxPercent));
@@ -150,6 +153,7 @@ export default function EventDashboardPage() {
       "PATCH",
       {
         promotersOpen: promOpen,
+        promoterAutoApprove: promOpen && autoApprove,
         promoterPayType: payType,
         promoterMinPercent: min,
         promoterMaxPercent: max,
@@ -257,6 +261,14 @@ export default function EventDashboardPage() {
           <label className="flex items-center justify-between gap-3 text-sm">
             <span className="text-ink-2">Let anyone apply to promote this event</span>
             <input type="checkbox" checked={promOpen} onChange={(e) => setPromOpen(e.target.checked)} className="h-5 w-5 accent-red" />
+          </label>
+          {/* Open referral links (2026-12-02): skip the approval step, like membership and product referrals. */}
+          <label className={`mt-3 flex items-center justify-between gap-3 text-sm ${promOpen ? "" : "opacity-50"}`}>
+            <span className="text-ink-2">
+              Approve instantly
+              <span className="block text-xs text-ink-3">Anyone who asks gets a referral link straight away, at your top rate below. Promoters you added keep their own rates.</span>
+            </span>
+            <input type="checkbox" disabled={!promOpen} checked={promOpen && autoApprove} onChange={(e) => setAutoApprove(e.target.checked)} className="h-5 w-5 shrink-0 accent-red" />
           </label>
           <div className="mt-3 flex gap-2">
             {(["PERCENT", "FLAT"] as const).map((k) => (

@@ -80,7 +80,7 @@ export function PlatformFinancePanel() {
               <span>{formatNairaFull(financials.ambassadorCommissionsKobo)}</span>
             </div>
             <div className="flex items-center justify-between py-2 text-xs">
-              <span className="text-ink-3">Ticket promoter payouts</span>
+              <span className="text-ink-3">Ticket promoter &amp; product referral payouts</span>
               <span>{formatNairaFull(financials.promoterPayoutsKobo)}</span>
             </div>
             <div className="flex items-center justify-between py-2 text-xs">

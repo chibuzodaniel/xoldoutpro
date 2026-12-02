@@ -17,6 +17,8 @@ import { TipAmountPicker, nairaTextToKobo } from "@/components/product/TipAmount
 import { TipButton } from "@/components/product/TipButton";
 import { AddToCollectionSheet } from "@/components/library/AddToCollectionSheet";
 import { addToCart } from "@/lib/cart";
+import { productReferralCode } from "@/lib/productReferral";
+import { ProductReferralCard } from "@/components/product/ProductReferralCard";
 import { PAY_WHAT_YOU_WANT_MIN_KOBO, MIN_TIP_KOBO } from "@/lib/commerce/constants";
 
 type AccessTrack = {
@@ -81,6 +83,8 @@ export function PurchaseAndPlayer({ productId, creatorId, artistName, artworkUrl
   // BUYER_PAYS_FEE — shown as an added "service charge" before checkout,
   // app/api/orders/route.ts charges the exact same rate on top of priceKobo.
   const [serviceChargePercent, setServiceChargePercent] = useState<number | null>(null);
+  // Product referrals (2026-12-02): whether "Refer & earn" is on for this product.
+  const [referral, setReferral] = useState<{ enabled: boolean; percent: number } | null>(null);
   const floorKobo = payWhatYouWant ? Math.max(priceKobo, PAY_WHAT_YOU_WANT_MIN_KOBO) : priceKobo;
   const [payNaira, setPayNaira] = useState(String(floorKobo / 100));
   // "Add a tip" at checkout. Tipping with no purchase at all is the
@@ -101,6 +105,7 @@ export function PurchaseAndPlayer({ productId, creatorId, artistName, artworkUrl
     setDownloadsAllowed(data.downloadsEnabled ?? true);
     setEntitlementId(data.entitlementId ?? null);
     setServiceChargePercent(data.serviceChargePercent ?? null);
+    setReferral(data.referral ?? null);
   }
 
   useEffect(() => {
@@ -147,6 +152,7 @@ export function PurchaseAndPlayer({ productId, creatorId, artistName, artworkUrl
           gateway,
           payAmountKobo: payWhatYouWant ? unitKobo : undefined,
           tipKobo: checkoutTipKobo,
+          referralCode: productReferralCode(productId),
         }),
       });
       const data = await res.json();
@@ -433,6 +439,8 @@ export function PurchaseAndPlayer({ productId, creatorId, artistName, artworkUrl
           You own this. Playable offline once downloaded to your Library.
         </p>
       )}
+
+      <ProductReferralCard productId={productId} referral={referral} isOwner={isOwner} />
 
       {entitlementId && <AddToCollectionSheet entitlementId={entitlementId} open={playlistOpen} onClose={() => setPlaylistOpen(false)} />}
       <GatewayPickerSheet open={gatewaySheetOpen} onSelect={handleGatewaySelect} onClose={closeGatewaySheet} />

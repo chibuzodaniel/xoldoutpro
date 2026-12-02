@@ -10,7 +10,9 @@ import { useToast } from "@/components/ui/ToastProvider";
 // dashboard. Loaded when opened, never polled (web/CLAUDE.md CPU budget).
 
 type Mine = {
-  community: { id: string; name: string };
+  // One of these, depending on what's being referred (community or product, 2026-12-02).
+  community?: { id: string; name: string };
+  product?: { id: string; title: string };
   enabled: boolean;
   percent: number;
   isOwner: boolean;
@@ -23,7 +25,7 @@ type Mine = {
   completedKobo: number;
   pendingKobo: number;
   reversedKobo: number;
-  history: { id: string; date: string; buyer: string; plan: string; amountKobo: number; commissionKobo: number; status: "pending" | "abandoned" | "credited" | "failed" | "reversed" }[];
+  history: { id: string; date: string; buyer: string; plan?: string; amountKobo?: number; commissionKobo: number; status: "pending" | "abandoned" | "credited" | "failed" | "reversed" }[];
 };
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
@@ -35,24 +37,27 @@ const STATUS: Record<Mine["history"][number]["status"], { label: string; cls: st
   reversed: { label: "Refunded · reversed", cls: "text-red-soft" },
 };
 
-export function ReferralSheet({ open, onClose, communityId }: { open: boolean; onClose: () => void; communityId: string }) {
+// Also used for music, beats and merch (productId, 2026-12-02).
+export function ReferralSheet({ open, onClose, communityId, productId }: { open: boolean; onClose: () => void; communityId?: string; productId?: string }) {
   const toast = useToast();
   const [data, setData] = useState<Mine | null>(null);
   const [failed, setFailed] = useState(false);
+  const endpoint = productId ? `/api/products/${productId}/referrals/me` : `/api/communities/${communityId}/referrals/me`;
 
   useEffect(() => {
     if (!open) return;
     let off = false;
-    apiFetch(`/api/communities/${communityId}/referrals/me`)
+    apiFetch(endpoint)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => !off && setData(d))
       .catch(() => !off && setFailed(true));
     return () => {
       off = true;
     };
-  }, [open, communityId]);
+  }, [open, endpoint]);
 
-  const text = data ? `Join ${data.community.name} on XOLDOUT` : "";
+  const name = data?.community?.name ?? data?.product?.title ?? "";
+  const text = data ? (data.product ? `Check out ${name} on XOLDOUT` : `Join ${name} on XOLDOUT`) : "";
   async function copy() {
     if (!data?.link) return;
     try {
@@ -65,7 +70,7 @@ export function ReferralSheet({ open, onClose, communityId }: { open: boolean; o
   async function nativeShare() {
     if (!data?.link) return;
     try {
-      if (navigator.share) await navigator.share({ title: data.community.name, text, url: data.link });
+      if (navigator.share) await navigator.share({ title: name, text, url: data.link });
       else await copy();
     } catch {
       // dismissed
@@ -93,15 +98,20 @@ export function ReferralSheet({ open, onClose, communityId }: { open: boolean; o
         {!data ? (
           <p className="py-8 text-center text-sm text-ink-3">{failed ? "Couldn't load your referrals. Try again." : "Loading…"}</p>
         ) : data.isOwner ? (
-          <p className="py-6 text-center text-sm text-ink-3">This is your community, so you can&apos;t earn referral commission on it. Track referrals in the organizer dashboard.</p>
+          <p className="py-6 text-center text-sm text-ink-3">
+            {data.product
+              ? "This is your product, so you can't earn referral commission on it. Track referrals from the product's edit page."
+              : "This is your community, so you can't earn referral commission on it. Track referrals in the organizer dashboard."}
+          </p>
         ) : !data.enabled && !data.history.length ? (
-          <p className="py-6 text-center text-sm text-ink-3">{data.community.name} isn&apos;t running referrals right now.</p>
+          <p className="py-6 text-center text-sm text-ink-3">{name} isn&apos;t running referrals right now.</p>
         ) : (
           <>
             {data.enabled && data.link ? (
               <>
                 <p className="text-[14px] text-ink-2">
-                  Share your link. When someone buys any {data.community.name} membership through it, you earn <b className="text-ink">{data.percent}%</b> of what they pay, straight to your XOLDOUT wallet.
+                  Share your link. When someone buys {data.product ? name : `any ${name} membership`} through it, you earn <b className="text-ink">{data.percent}%</b> of{" "}
+                  {data.product ? "the price" : "what they pay"}, straight to your XOLDOUT wallet.
                 </p>
                 <div className="flex items-center gap-2 rounded-2xl border border-line bg-bg p-2 pl-4">
                   <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={data.link}>
@@ -127,7 +137,7 @@ export function ReferralSheet({ open, onClose, communityId }: { open: boolean; o
                 </div>
               </>
             ) : (
-              <p className="rounded-2xl border border-line px-4 py-3 text-[13.5px] text-ink-3">Referrals are paused for {data.community.name}. Your history is below.</p>
+              <p className="rounded-2xl border border-line px-4 py-3 text-[13.5px] text-ink-3">Referrals are paused for {name}. Your history is below.</p>
             )}
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -138,7 +148,7 @@ export function ReferralSheet({ open, onClose, communityId }: { open: boolean; o
               {stat("Earned (completed)", naira(data.completedKobo))}
               {stat("Pending", naira(data.pendingKobo))}
             </div>
-            {data.reversedKobo > 0 && <p className="text-[12px] text-ink-3">{naira(data.reversedKobo)} was reversed because the membership was refunded.</p>}
+            {data.reversedKobo > 0 && <p className="text-[12px] text-ink-3">{naira(data.reversedKobo)} was reversed because a purchase was refunded.</p>}
 
             <div>
               <h3 className="mb-2 text-[12px] font-bold uppercase tracking-widest text-ink-3">History</h3>
@@ -150,10 +160,12 @@ export function ReferralSheet({ open, onClose, communityId }: { open: boolean; o
                     <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">
-                          {h.buyer} · {h.plan}
+                          {h.buyer}
+                          {h.plan ? ` · ${h.plan}` : ""}
                         </span>
                         <span className="block text-[12px] text-ink-3">
-                          {new Date(h.date).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })} · {naira(h.amountKobo)}
+                          {new Date(h.date).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}
+                          {h.amountKobo != null ? ` · ${naira(h.amountKobo)}` : ""}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">

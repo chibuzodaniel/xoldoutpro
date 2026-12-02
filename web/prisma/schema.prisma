@@ -216,6 +216,7 @@ model User {
   // Community membership referrals (2026-12-01): this user's referral links,
   // and the purchases they were referred into.
   communityReferrerLinks CommunityReferrer[]
+  productReferrerLinks   ProductReferrer[]
   membershipReferralsAsBuyer MembershipReferral[] @relation("MembershipReferralBuyer")
 
   liveSessions             LiveSession[]
@@ -883,6 +884,13 @@ model Product {
   // Likes (v2 feed card heart, design/v2-prototype, 2026-11-09) — kept in step
   // by every like/unlike (ProductLike) so cards never count rows.
   likeCount      Int           @default(0)
+  // Product referrals (2026-12-02, music/beats/merch; tickets use EventPromoter):
+  // the seller turns them on per product; any signed-in user then gets a link
+  // (?ref=<ProductReferrer.code>) and earns referralPercent of the item price
+  // on sales through it, carved out of the seller's net like a promoter split.
+  referralsEnabled Boolean     @default(false)
+  referralPercent  Int         @default(10)
+  referrers        ProductReferrer[]
 
   release              Release?
   beat                 Beat?
@@ -1217,6 +1225,11 @@ model Event {
   promoterMinPercent Int     @default(5)
   promoterMaxPercent Int     @default(20)
   promoterFlatKobo   Int     @default(0)
+  // Open referral links (2026-12-02): with promoters open, anyone who asks
+  // for a link is approved straight away at promoterMaxPercent (or the flat
+  // amount), like membership/product referrals. Hand-picked promoters keep
+  // their own terms.
+  promoterAutoApprove Boolean @default(false)
   // Most tickets one buyer can get for this event across all orders (null = no limit).
   maxPerBuyer        Int?
 
@@ -1417,6 +1430,12 @@ model Order {
   // PROMOTER_FEE/PROMOTER_CREDIT split.
   promoterId String?
   promoter   EventPromoter? @relation(fields: [promoterId], references: [id])
+  // Product referral (2026-12-02, music/beats/merch): whose ?ref= link this
+  // order came through. Its commission is snapshotted into
+  // promoterCommissionKobo and paid via recordSale's promoter split, exactly
+  // like a ticket promoter. At most one of promoterId/productReferrerId is set.
+  productReferrerId String?
+  productReferrer   ProductReferrer? @relation(fields: [productReferrerId], references: [id])
   // Promoter's commission, fixed at checkout from the price actually paid
   // after discounts (2026-11-11). Null on older orders (legacy % of net).
   promoterCommissionKobo Int?
@@ -2173,6 +2192,27 @@ model EventPromoter {
 
   @@unique([eventId, userId])
   @@index([eventId])
+}
+
+// ─── Product referrals (2026-12-02) ──────────────────────────────────────
+// A signed-in user's referral link for one music/beat/merch product
+// (/r|b|m/<id>?ref=<code>). Same shape as CommunityReferrer; the sale and
+// its commission live on Order (productReferrerId + promoterCommissionKobo).
+model ProductReferrer {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  code       String   @unique @default(cuid())
+  clickCount Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  orders Order[]
+
+  @@unique([productId, userId])
+  @@index([productId])
+  @@index([userId])
 }
 
 // ─── Community membership referrals (2026-12-01) ─────────────────────────

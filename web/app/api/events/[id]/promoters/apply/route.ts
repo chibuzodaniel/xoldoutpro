@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const body = schema.parse(await req.json().catch(() => ({})));
     const event = await db.event.findUnique({
       where: { id },
-      select: { title: true, status: true, creatorId: true, promotersOpen: true, promoterPayType: true, promoterMinPercent: true, promoterMaxPercent: true },
+      select: { title: true, status: true, creatorId: true, promotersOpen: true, promoterAutoApprove: true, promoterPayType: true, promoterMinPercent: true, promoterMaxPercent: true },
     });
     if (!event || event.status !== "PUBLISHED") return NextResponse.json({ error: "Not found" }, { status: 404 });
     if (event.creatorId === user.id) return NextResponse.json({ error: "You can't promote your own event" }, { status: 400 });
@@ -23,6 +23,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const pct = Math.min(event.promoterMaxPercent, Math.max(event.promoterMinPercent, body.sharePercent ?? event.promoterMaxPercent));
     const existing = await db.eventPromoter.findUnique({ where: { eventId_userId: { eventId: id, userId: user.id } } });
+
+    // Open referral links (2026-12-02): with auto-approve on, anyone who asks
+    // gets an approved link at once — the same promoter row, code and payout
+    // as a host-approved one. A promoter the host rejected stays rejected.
+    if (event.promoterAutoApprove) {
+      if (existing?.status === "APPROVED") return NextResponse.json({ promoter: existing });
+      if (existing?.status === "REJECTED") return NextResponse.json({ error: "The host has turned down your promoter request for this event" }, { status: 403 });
+      const promoter = existing
+        ? await db.eventPromoter.update({ where: { id: existing.id }, data: { status: "APPROVED", sharePercent: pct, decidedAt: new Date() } })
+        : await db.eventPromoter.create({ data: { eventId: id, userId: user.id, sharePercent: pct, status: "APPROVED", decidedAt: new Date() } });
+      return NextResponse.json({ promoter, autoApproved: true }, { status: 201 });
+    }
+
     if (existing && existing.status !== "REJECTED") return NextResponse.json({ promoter: existing });
     const promoter = existing
       ? await db.eventPromoter.update({ where: { id: existing.id }, data: { status: "PENDING", sharePercent: pct, decidedAt: null } })
