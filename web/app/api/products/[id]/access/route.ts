@@ -38,6 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // "service charge" before checkout (app/api/orders/route.ts charges the
     // exact same rate).
     serviceChargePercent: await getSellerServiceChargePercent(product.creatorId, "RELEASE"),
+    // Product referrals (2026-12-02): "Refer & earn" on the page.
+    referral: { enabled: product.referralsEnabled && product.status === "PUBLISHED", percent: product.referralPercent },
     tracks: product.release.tracks.map((t) => ({
       id: t.id,
       title: t.title,

@@ -53,6 +53,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     entitled: entitlements.length > 0,
     isOwner: user ? product.creatorId === user.id : false,
     serviceChargePercent: await getSellerServiceChargePercent(product.creatorId, "MERCH"),
+    // Product referrals (2026-12-02): "Refer & earn" on the page.
+    referral: { enabled: product.referralsEnabled && product.status === "PUBLISHED", percent: product.referralPercent },
     fulfillments,
   });
 }

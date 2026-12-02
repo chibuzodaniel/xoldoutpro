@@ -11,6 +11,8 @@ import { GuestInfoSheet } from "@/components/checkout/GuestInfoSheet";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ChargeNote } from "@/components/currency/CurrencyProvider";
 import { addToCart } from "@/lib/cart";
+import { productReferralCode } from "@/lib/productReferral";
+import { ProductReferralCard } from "@/components/product/ProductReferralCard";
 
 // Merch sizes & colours (v2, 2026-11-09). Empty = a plain listing, as before.
 export type MerchVariantOption = { id: string; size: string | null; color: string | null; soldOut: boolean; remaining: number | null };
@@ -79,6 +81,8 @@ export function MerchPurchaseForm({ productId, priceKobo, shippingFeeKobo, isSol
   const { guestInfoSheetOpen, pickGuestInfo, handleGuestInfoSubmit, closeGuestInfoSheet } = useGuestCheckout();
   const [guestInfo, setGuestInfo] = useState<GuestInfo | null>(null);
   const [serviceChargePercent, setServiceChargePercent] = useState<number | null>(null);
+  // Product referrals (2026-12-02): whether "Refer & earn" is on for this item.
+  const [referral, setReferral] = useState<{ enabled: boolean; percent: number } | null>(null);
   const baseKobo = priceKobo * quantity + shippingFeeKobo;
   // Creator plans (DECISIONS.md): same formula app/api/orders/route.ts uses
   // to compute the actual charge for a BUYER_PAYS_FEE seller.
@@ -112,6 +116,7 @@ export function MerchPurchaseForm({ productId, priceKobo, shippingFeeKobo, isSol
     setIsOwner(data.isOwner);
     setFulfillments(data.fulfillments ?? []);
     setServiceChargePercent(data.serviceChargePercent ?? null);
+    setReferral(data.referral ?? null);
   }
 
   useEffect(() => {
@@ -153,6 +158,7 @@ export function MerchPurchaseForm({ productId, priceKobo, shippingFeeKobo, isSol
           variantId: chosen?.id,
           gateway,
           guest: guestInfo ?? undefined,
+          referralCode: productReferralCode(productId),
           shipping: {
             recipientName,
             phone,
@@ -338,6 +344,7 @@ export function MerchPurchaseForm({ productId, priceKobo, shippingFeeKobo, isSol
           {(shippingFeeKobo > 0 || serviceChargePercent != null) && (
             <p className="text-xs text-ink-3">{breakdownText(priceKobo * quantity, shippingFeeKobo, serviceChargePercent, serviceChargeKobo)}</p>
           )}
+          <ProductReferralCard productId={productId} referral={referral} isOwner={isOwner} />
         </div>
         <GuestInfoSheet open={guestInfoSheetOpen} onSubmit={handleGuestInfoSubmit} onClose={closeGuestInfoSheet} />
       </>

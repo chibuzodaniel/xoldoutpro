@@ -24,6 +24,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // click) — in-app streaming keeps working either way.
     downloadsEnabled: await downloadsEnabled(),
     serviceChargePercent: await getSellerServiceChargePercent(product.creatorId, "BEAT"),
+    // Product referrals (2026-12-02): "Refer & earn" on the page.
+    referral: { enabled: product.referralsEnabled && product.status === "PUBLISHED", percent: product.referralPercent },
     durationSec: product.beat.durationSec,
     previewStartSec: product.beat.previewStartSec,
     previewEndSec: product.beat.previewEndSec,

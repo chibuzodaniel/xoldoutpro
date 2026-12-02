@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { useGatewayCheckout, GatewayPickerCancelled } from "@/lib/useGatewayCheckout";
 import { GatewayPickerSheet } from "@/components/checkout/GatewayPickerSheet";
 import { useCart, removeFromCart, setCartQuantity } from "@/lib/cart";
+import { productReferralCode } from "@/lib/productReferral";
 
 function naira(kobo: number) {
   return `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
@@ -56,6 +57,8 @@ export default function CartPage() {
             licenseId: i.licenseId,
             acceptedLicenseTerms: i.acceptedLicenseTerms,
             payAmountKobo: i.payAmountKobo,
+            // A referral link this product's page was opened with (lib/productReferral.ts).
+            referralCode: productReferralCode(i.productId),
           })),
           shipping: hasMerch ? { ...shipping, addressLine2: shipping.addressLine2 || undefined } : undefined,
         }),

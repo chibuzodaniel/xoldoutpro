@@ -38,6 +38,7 @@ type PaymentForConfirm = {
     isGift: boolean;
     promoterId: string | null;
     promoterCommissionKobo?: number | null;
+    productReferrerId?: string | null;
     commissionOverrideKobo: number | null;
     tipKobo: number;
     isTipOnly: boolean;
@@ -287,6 +288,13 @@ async function finalizeClaimedOrder(
       if (promoterRow && promoterRow.userId !== payment.order.buyerId) {
         promoter = { userId: promoterRow.userId, sharePercent: promoterRow.sharePercent, commissionKobo: payment.order.promoterCommissionKobo };
       }
+    } else if (payment.order.productReferrerId && payment.order.promoterCommissionKobo != null) {
+      // Product referral (music/beats/merch, lib/commerce/productReferrals.ts):
+      // same seller-side split, with the commission fixed at checkout.
+      const referrer = await tx.productReferrer.findUnique({ where: { id: payment.order.productReferrerId }, select: { userId: true, productId: true } });
+      if (referrer && referrer.productId === productId && referrer.userId !== payment.order.buyerId && referrer.userId !== product.creatorId) {
+        promoter = { userId: referrer.userId, sharePercent: 0, commissionKobo: payment.order.promoterCommissionKobo };
+      }
     }
 
     // Featured artists with an accepted royalty split share this sale
@@ -344,6 +352,19 @@ async function finalizeClaimedOrder(
       body: `${product.title} · ${formatNaira(payment.amountKobo)}`,
       url: "/library",
     });
+  }
+
+  // Product referral: tell the referrer what landed in their wallet (the ledger row, not a recomputation).
+  if (payment.order.productReferrerId) {
+    const credit = await db.walletLedgerEntry.findFirst({ where: { orderId: payment.orderId, kind: "PROMOTER_CREDIT" }, select: { userId: true, amountKobo: true } });
+    if (credit && credit.amountKobo > 0) {
+      await createNotification(credit.userId, {
+        kind: "SALE",
+        title: "You earned a referral commission",
+        body: `Someone bought ${product.title} through your link · ${formatNaira(credit.amountKobo)} added to your wallet.`,
+        url: "/wallet",
+      }).catch((err) => console.error("referral notification failed", err));
+    }
   }
 
   if (product.creatorId !== payment.order.buyerId) {

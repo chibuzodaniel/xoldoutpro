@@ -16,6 +16,7 @@ import { startProcessorCheckout } from "@/lib/commerce/processorCheckout";
 import { PAY_WHAT_YOU_WANT_MIN_KOBO, MIN_TIP_KOBO, MAX_TIP_KOBO } from "@/lib/commerce/constants";
 import { reserveVariant, confirmVariant, releaseVariant, variantLabel } from "@/lib/commerce/variants";
 import { assertTicketLimit, resolveEventDiscount, promoterCommissionFor, MarketplaceError } from "@/lib/event/marketplace";
+import { resolveProductReferrer, productReferralCommission } from "@/lib/commerce/productReferrals";
 import { isExclusiveSnapshot, closeBeatAfterExclusive } from "@/lib/commerce/beatLicenses";
 
 
@@ -65,6 +66,9 @@ const bodySchema = z.object({
   // against EventPromoter below; a stale/invalid/self-referral code is
   // silently ignored rather than blocking checkout.
   promoCode: z.string().optional(),
+  // Product referral (2026-12-02, music/beats/merch): the ?ref= code from a
+  // referrer's link (lib/commerce/productReferrals.ts). Ineligible codes are ignored.
+  referralCode: z.string().trim().min(1).max(64).optional(),
   // Event discount code typed by the buyer (2026-11-11). Automatic offers apply without one.
   discountCode: z.string().trim().max(40).optional(),
   // Merch size/colour (MerchVariant) — required when the listing has variants.
@@ -91,7 +95,7 @@ const MULTI_UNIT_TYPES = new Set(["EVENT", "MERCH"]);
 
 export async function POST(req: NextRequest) {
   try {
-    const { productId, tipCreatorId, shipping, isGift = false, guest, quantity, gateway, promoCode, discountCode, payAmountKobo, tipKobo, tipOnly, variantId, licenseId, acceptedLicenseTerms } =
+    const { productId, tipCreatorId, shipping, isGift = false, guest, quantity, gateway, promoCode, referralCode, discountCode, payAmountKobo, tipKobo, tipOnly, variantId, licenseId, acceptedLicenseTerms } =
       bodySchema.parse(await req.json());
     if (!tipOnly && !productId) return NextResponse.json({ error: "Missing product" }, { status: 400 });
     if (tipOnly && !productId && !tipCreatorId) return NextResponse.json({ error: "Who is this tip for?" }, { status: 400 });
@@ -341,6 +345,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Product referral (music/beats/merch, 2026-12-02): the referrer's % of
+    // the item price paid, fixed now and paid out as recordSale's promoter
+    // split when the payment is confirmed. The buyer's own link and the
+    // seller's never count (resolveProductReferrer).
+    let productReferrerId: string | null = null;
+    if (referralCode && product.type !== "EVENT") {
+      const ref = await resolveProductReferrer({ productId, code: referralCode, buyerId: buyer.id });
+      if (ref) {
+        productReferrerId = ref.id;
+        promoterCommissionKobo = productReferralCommission(unitPriceKobo * quantity, ref.percent);
+      }
+    }
+
     const shippingFeeKobo = product.type === "MERCH" ? (product.merchItem?.shippingFeeKobo ?? 0) : 0;
     const baseKobo = unitPriceKobo * quantity + shippingFeeKobo;
     // Creator plans (DECISIONS.md): a BUYER_PAYS_FEE seller's service charge
@@ -395,6 +412,7 @@ export async function POST(req: NextRequest) {
               status: "PAID",
               isGift,
               promoterId,
+              productReferrerId,
               promoterCommissionKobo,
               discountId,
               discountKobo,
@@ -472,6 +490,7 @@ export async function POST(req: NextRequest) {
           guestAccessToken,
           isGift,
           promoterId,
+          productReferrerId,
           promoterCommissionKobo,
           discountId,
           discountKobo,

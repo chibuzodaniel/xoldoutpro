@@ -12,6 +12,7 @@ import { TagPicker } from "@/components/music/TagPicker";
 import { LicenseTiersEditor, tiersPayload, tiersFromPresets, type TierDraft } from "@/components/beats/LicenseTiersEditor";
 import { VariantsEditor, variantsPayload, type VariantsState } from "@/components/merch/VariantsEditor";
 import { ImageCropModal } from "@/components/upload/ImageCropModal";
+import { ProductReferralSettings } from "@/components/product/ProductReferralSettings";
 import { uploadImage } from "@/lib/uploadImage";
 import { BEAT_GENRES, BEAT_MOODS, MERCH_CATEGORIES } from "@/lib/discover/sectionFilters";
 import { licensePresets, type LicenseTerms } from "@/lib/commerce/licenseTerms";
@@ -370,6 +371,9 @@ export default function EditListingPage() {
         <button type="button" onClick={save} disabled={saving || coverBusy} className="rounded-full bg-red px-4 py-3.5 text-[15px] font-bold text-white disabled:opacity-50">
           {saving ? "Saving…" : "Save changes"}
         </button>
+
+        {/* Product referrals (2026-12-02): saved on their own, open even when the listing is locked. */}
+        {(p.type === "RELEASE" || p.type === "BEAT" || p.type === "MERCH") && <ProductReferralSettings productId={p.id} priceKobo={p.priceKobo} />}
       </div>
 
       {cropFile && (

@@ -14,6 +14,8 @@ import { downloadViaSignedLink } from "@/lib/downloadFile";
 import { ChargeNote } from "@/components/currency/CurrencyProvider";
 import { termRows, type LicenseTerms } from "@/lib/commerce/licenseTerms";
 import { addToCart } from "@/lib/cart";
+import { productReferralCode } from "@/lib/productReferral";
+import { ProductReferralCard } from "@/components/product/ProductReferralCard";
 
 // Beat license tiers (v2, 2026-11-09). Empty = the single flat license, as before.
 export type BeatLicenseOption = { id: string; name: string; priceKobo: number; formats: string[]; isExclusive: boolean; terms: LicenseTerms };
@@ -56,6 +58,8 @@ export function BeatPurchaseAndPlayer({ productId, title, artistName, artworkUrl
   const { firebaseUser } = useAuth();
   const [entitled, setEntitled] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
+  // Product referrals (2026-12-02): whether "Refer & earn" is on for this beat.
+  const [referral, setReferral] = useState<{ enabled: boolean; percent: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
   // Defaults true (the common case) so the button doesn't flash in then out
@@ -84,6 +88,7 @@ export function BeatPurchaseAndPlayer({ productId, title, artistName, artworkUrl
     setIsOwner(data.isOwner);
     setDownloadsAllowed(data.downloadsEnabled ?? true);
     setServiceChargePercent(data.serviceChargePercent ?? null);
+    setReferral(data.referral ?? null);
   }
 
   useEffect(() => {
@@ -157,6 +162,7 @@ export function BeatPurchaseAndPlayer({ productId, title, artistName, artworkUrl
           guest,
           gateway,
           ...(chosenLicense ? { licenseId: chosenLicense.id, acceptedLicenseTerms: agreed } : {}),
+          referralCode: productReferralCode(productId),
         }),
       });
       const data = await res.json();
@@ -355,6 +361,8 @@ export function BeatPurchaseAndPlayer({ productId, title, artistName, artworkUrl
           {entitled && <p className="text-[12px] text-green mt-3">You own this beat. Your license terms are in the agreement above.</p>}
         </div>
       )}
+
+      <ProductReferralCard productId={productId} referral={referral} isOwner={isOwner} />
 
       <GatewayPickerSheet open={gatewaySheetOpen} onSelect={handleGatewaySelect} onClose={closeGatewaySheet} />
       <GuestInfoSheet open={guestInfoSheetOpen} onSubmit={handleGuestInfoSubmit} onClose={closeGuestInfoSheet} />

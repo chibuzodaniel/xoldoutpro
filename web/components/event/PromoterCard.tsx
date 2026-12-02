@@ -13,6 +13,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 
 type Program = {
   open: boolean;
+  /** Open referral links (2026-12-02): asking approves you at once. */
+  instant?: boolean;
   payType: "PERCENT" | "FLAT";
   minPercent: number;
   maxPercent: number;
@@ -60,7 +62,7 @@ export function PromoterCard({ eventId }: { eventId: string }) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof d.error === "string" ? d.error : "Couldn't apply");
       setProgram((p) => (p ? { ...p, mine: d.promoter } : p));
-      toast.success("Application sent. The host will review it.");
+      toast.success(d.autoApproved ? "Your link is ready. Share it to start earning." : "Application sent. The host will review it.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -102,7 +104,7 @@ export function PromoterCard({ eventId }: { eventId: string }) {
           <path d="M3 10v4a1 1 0 001 1h2l5 4V5L6 9H4a1 1 0 00-1 1zm13.5 2a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z" />
         </svg>
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-semibold">{mine?.status === "APPROVED" ? "Your promoter link" : "Become a Promoter"}</span>
+          <span className="block text-[16px] font-semibold">{mine?.status === "APPROVED" ? "Your promoter link" : program.instant ? "Refer & earn" : "Become a Promoter"}</span>
           <span className="block text-[13px] text-ink-3">
             {mine?.status === "APPROVED" ? `${mine.clickCount} clicks · ${program.payType === "FLAT" ? naira(program.flatKobo) + " per ticket" : mine.sharePercent + "% commission"}` : mine?.status === "PENDING" ? "Application sent — waiting for the host" : `Share this event & ${earn}`}
           </span>
@@ -133,7 +135,7 @@ export function PromoterCard({ eventId }: { eventId: string }) {
 
           {!mine || mine.status === "REJECTED" ? (
             <button type="button" onClick={apply} disabled={busy} className="rounded-full bg-red py-3.5 text-[15px] font-bold text-white disabled:opacity-50">
-              {mine?.status === "REJECTED" ? "Apply again" : "Apply to promote"}
+              {program.instant ? "Get my link" : mine?.status === "REJECTED" ? "Apply again" : "Apply to promote"}
             </button>
           ) : mine.status === "PENDING" ? (
             <p className="rounded-xl border border-line p-3 text-center text-sm text-ink-2">Your application is with the host. You&apos;ll be notified when they decide.</p>

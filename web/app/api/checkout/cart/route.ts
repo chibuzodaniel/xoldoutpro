@@ -8,6 +8,7 @@ import { reserveStock, releaseReservation } from "@/lib/commerce/stock";
 import { reserveVariant, releaseVariant, variantLabel } from "@/lib/commerce/variants";
 import { computeCreatorPlanCheckout } from "@/lib/commerce/creatorPlans";
 import { startProcessorCheckout } from "@/lib/commerce/processorCheckout";
+import { resolveProductReferrer, productReferralCommission } from "@/lib/commerce/productReferrals";
 import { PAY_WHAT_YOU_WANT_MIN_KOBO, MAX_TIP_KOBO } from "@/lib/commerce/constants";
 
 // Cart checkout (v2, design/v2-prototype, 2026-11-09): music, beats and merch
@@ -35,6 +36,8 @@ const itemSchema = z.object({
   licenseId: z.string().min(1).optional(),
   acceptedLicenseTerms: z.boolean().optional(),
   payAmountKobo: z.number().int().positive().optional(),
+  // Product referral (2026-12-02): the ?ref= code remembered from this product's page.
+  referralCode: z.string().trim().min(1).max(64).optional(),
 });
 
 const bodySchema = z.object({
@@ -61,6 +64,9 @@ type Line = {
   shippingFeeKobo: number;
   amountKobo: number;
   commissionOverrideKobo: number | null;
+  // Product referral: who referred this line and their commission (lib/commerce/productReferrals.ts).
+  productReferrerId: string | null;
+  referralCommissionKobo: number | null;
   variant: { id: string; label: string } | null;
   license: { id: string; name: string; snapshot: Prisma.InputJsonValue } | null;
 };
@@ -148,7 +154,10 @@ export async function POST(req: NextRequest) {
       if (unitPriceKobo <= 0) throw new LineError(`"${p.title}" is free — get it from its page instead`);
       const shippingFeeKobo = p.type === "MERCH" ? (p.merchItem?.shippingFeeKobo ?? 0) : 0;
       const plan = await computeCreatorPlanCheckout(p.creator.creatorPlan, unitPriceKobo * quantity + shippingFeeKobo, p.type);
+      const ref = await resolveProductReferrer({ productId: p.id, code: item.referralCode, buyerId: buyer.id });
       lines.push({
+        productReferrerId: ref?.id ?? null,
+        referralCommissionKobo: ref ? productReferralCommission(unitPriceKobo * quantity, ref.percent) : null,
         productId: p.id,
         title: p.title,
         type: p.type,
@@ -190,6 +199,8 @@ export async function POST(req: NextRequest) {
               checkoutGroupId: groupId,
               amountKobo: line.amountKobo,
               commissionOverrideKobo: line.commissionOverrideKobo,
+              productReferrerId: line.productReferrerId,
+              promoterCommissionKobo: line.referralCommissionKobo,
               items: {
                 create: {
                   productId: line.productId,
