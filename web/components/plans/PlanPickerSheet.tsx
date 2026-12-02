@@ -39,21 +39,21 @@ function plans(s: Settings) {
     {
       value: "BUYER_PAYS_FEE" as const,
       title: "Buyer Pays Fee",
-      description: `Buyers pay a ${s.buyerPaysFeePercent}% fee on top at checkout, while you keep 100% of your sales. Up to ${s.buyerPaysFeeUploadCap} uploads; buy more room as you grow.`,
+      description: `Buyers will pay a ${s.buyerPaysFeePercent}% fee on all transactions, while you keep 100% of your sales.`,
       chips: [`${s.buyerPaysFeePercent}% fee on buyers`, "100% to you"],
       popular: true,
     },
     {
       value: "UNLIMITED" as const,
       title: "Unlimited",
-      description: `Enjoy a flat ${unlimited}% platform fee on each sale, with no limits on uploads or sales.`,
+      description: `Enjoy a flat ${unlimited}% platform fee on each transaction, with no limits.`,
       chips: [`${unlimited}% platform fee`, "Unlimited transactions"],
       popular: false,
     },
     {
       value: "LIMITED" as const,
       title: "Buy Space",
-      description: `Pay ${naira(s.limitedPlanFeeKobo)} for ${s.limitedPlanUploadCap} uploads and keep 100% of your earnings. Buy again when the space runs out.`,
+      description: `Pay ${naira(s.limitedPlanFeeKobo)} for ${s.limitedPlanUploadCap} uploads of space and keep 100% of your earnings.`,
       chips: ["Buy space", "Keep 100%"],
       popular: false,
     },
@@ -61,7 +61,7 @@ function plans(s: Settings) {
 }
 
 const Check = () => (
-  <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden>
+  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden>
     <circle cx="8" cy="8" r="8" fill="var(--red)" />
     <path d="M4.6 8.2l2.2 2.2 4.6-4.7" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
@@ -69,7 +69,7 @@ const Check = () => (
 
 // Red card with a crown: the "Plan Details" header mark.
 const HeaderMark = () => (
-  <svg viewBox="0 0 64 56" className="h-14 w-16 shrink-0" aria-hidden>
+  <svg viewBox="0 0 64 56" className="h-12 w-14 shrink-0" aria-hidden>
     <defs>
       <linearGradient id="pp-card" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#ff3b30" />
@@ -170,7 +170,7 @@ export function PlanPickerSheet({ open, onClose, onChanged }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="plan-details-title"
-        className={`relative mx-3 mb-[calc(env(safe-area-inset-bottom)+12px)] flex max-h-[88dvh] w-full max-w-lg flex-col overflow-y-auto rounded-[28px] border border-line bg-gradient-to-b from-[#161616] to-[#0a0a0a] px-4 pt-3 pb-4 shadow-[0_30px_80px_rgba(0,0,0,.7)] transition-transform duration-300 ease-out ${
+        className={`relative mx-2.5 mb-[calc(env(safe-area-inset-bottom)+10px)] flex max-h-[88dvh] w-full max-w-md flex-col overflow-y-auto rounded-[26px] border border-line bg-gradient-to-b from-[#161616] to-[#0a0a0a] px-3.5 pt-3 pb-3.5 shadow-[0_30px_80px_rgba(0,0,0,.7)] transition-transform duration-300 ease-out ${
           open ? "translate-y-0" : "translate-y-[110%]"
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -181,24 +181,24 @@ export function PlanPickerSheet({ open, onClose, onChanged }: Props) {
           onClick={onClose}
           disabled={busy}
           aria-label="Close"
-          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/15"
+          className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/15"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+          <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
           </svg>
         </button>
 
-        <div className="mt-3 flex items-center gap-3 pr-12">
+        <div className="mt-2 flex items-center gap-2.5 pr-11">
           <HeaderMark />
           <div className="min-w-0">
-            <h2 id="plan-details-title" className="text-[26px] font-extrabold leading-tight tracking-tight">
+            <h2 id="plan-details-title" className="text-[22px] font-extrabold leading-tight tracking-tight">
               Plan Details
             </h2>
-            <p className="mt-0.5 text-[13.5px] leading-snug text-ink-2">Choose a plan that fits your business goals on XOLDOUT.</p>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-ink-2">Choose a plan that fits your business goals on XOLDOUT.</p>
           </div>
         </div>
 
-        <div role="radiogroup" aria-label="Creator plans" className="mt-5 flex flex-col gap-3">
+        <div role="radiogroup" aria-label="Creator plans" className="mt-4 flex flex-col gap-2.5">
           {options.map((opt, i) => {
             const on = selected === opt.value;
             return (
@@ -209,38 +209,41 @@ export function PlanPickerSheet({ open, onClose, onChanged }: Props) {
                 aria-checked={on}
                 disabled={busy}
                 onClick={() => setSelected(opt.value)}
-                className={`relative flex items-start gap-3 rounded-2xl border px-3.5 py-3.5 text-left transition-all duration-150 disabled:opacity-60 ${
+                className={`relative flex items-start gap-2.5 rounded-2xl border px-3 py-3 text-left transition-all duration-150 disabled:opacity-60 ${
                   on
                     ? "border-red bg-gradient-to-r from-red/25 via-red/10 to-transparent shadow-[0_0_0_1px_rgba(229,20,13,.35),0_8px_30px_rgba(229,20,13,.18)]"
                     : "border-line bg-white/[0.02] hover:border-line-strong"
                 }`}
               >
                 {opt.popular && (
-                  <span className="absolute -top-2.5 right-3 rounded-full bg-red px-3 py-1 text-[11px] font-bold text-white shadow-[0_4px_14px_rgba(229,20,13,.45)]">
+                  <span className="absolute -top-2.5 right-3 rounded-full bg-red px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-[0_4px_14px_rgba(229,20,13,.45)]">
                     Most Popular
                   </span>
                 )}
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff3b30] to-[#a80a06] text-[18px] font-extrabold text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#ff3b30] to-[#a80a06] text-[16px] font-extrabold text-white">
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="text-[18px] font-bold leading-tight">{opt.title}</span>
-                    {current === opt.value && <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-bold text-ink-2">CURRENT</span>}
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[16px] font-bold leading-tight">{opt.title}</span>
+                    {current === opt.value && <span className="rounded-full border border-line px-1.5 py-px text-[9px] font-bold tracking-wide text-ink-2">CURRENT</span>}
                   </span>
-                  <span className="mt-1 block text-[13px] leading-snug text-ink-2">{opt.description}</span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-2">
+                  <span className="mt-0.5 block text-[12px] leading-[1.35] text-ink-2">{opt.description}</span>
+                  {/* The two points sit on one line, split by a thin bar, as in the design. */}
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-2">
                     {opt.chips.map((c, ci) => (
-                      <span key={c} className="flex items-center gap-1.5">
-                        {ci > 0 && <span className="mr-1.5 h-3 w-px bg-line-strong" aria-hidden />}
-                        <Check />
-                        {c}
+                      <span key={c} className="flex items-center gap-2 whitespace-nowrap">
+                        {ci > 0 && <span className="h-3 w-px bg-line-strong" aria-hidden />}
+                        <span className="flex items-center gap-1">
+                          <Check />
+                          {c}
+                        </span>
                       </span>
                     ))}
                   </span>
                 </span>
                 <span
-                  className={`mt-2.5 h-6 w-6 shrink-0 rounded-full border-2 ${on ? "border-red bg-red shadow-[inset_0_0_0_4px_#160a0a]" : "border-ink-3"}`}
+                  className={`mt-2 h-5 w-5 shrink-0 rounded-full border-2 ${on ? "border-red bg-red shadow-[inset_0_0_0_3px_#160a0a]" : "border-ink-3"}`}
                   aria-hidden
                 />
               </button>
@@ -252,11 +255,11 @@ export function PlanPickerSheet({ open, onClose, onChanged }: Props) {
           type="button"
           onClick={choose}
           disabled={busy}
-          className="mt-4 w-full shrink-0 rounded-full bg-gradient-to-b from-[#ff2a1f] to-[#d40f08] px-5 py-4 text-[17px] font-bold text-white shadow-[0_10px_30px_rgba(229,20,13,.3)] disabled:opacity-60"
+          className="mt-3.5 w-full shrink-0 rounded-full bg-gradient-to-b from-[#ff2a1f] to-[#d40f08] px-5 py-3.5 text-[16px] font-bold text-white shadow-[0_10px_30px_rgba(229,20,13,.3)] disabled:opacity-60"
         >
           {cta}
         </button>
-        <p className="mt-2 text-center text-[12px] text-ink-3">You can switch plans any time.</p>
+        <p className="mt-1.5 text-center text-[11px] text-ink-3">You can switch plans any time.</p>
       </div>
     </div>
   );
