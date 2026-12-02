@@ -24,6 +24,7 @@ type Sale = {
 type Report = {
   isOwner: boolean;
   platformPercent: number;
+  serviceFeePercent?: number | null;
   limits: { min: number; max: number };
   settings: { enabled: boolean; percent: number };
   totals: { sales: number; grossKobo: number; refunded: number; referredSales: number; linkClicks: number; referrers: number };
@@ -177,7 +178,7 @@ export function SalesReferrals({ communityId }: { communityId: string }) {
                   <tr>
                     <th className="px-3 py-2 font-semibold">Tier</th>
                     <th className="px-3 py-2 font-semibold">Buyer pays</th>
-                    <th className="px-3 py-2 font-semibold">XOLDOUT {data.platformPercent}%</th>
+                    <th className="px-3 py-2 font-semibold">XOLDOUT {data.serviceFeePercent ?? data.platformPercent}%</th>
                     <th className="px-3 py-2 font-semibold">Referrer {pctNum}%</th>
                     <th className="px-3 py-2 font-semibold">You (referred)</th>
                     <th className="px-3 py-2 font-semibold">You (direct)</th>
@@ -185,23 +186,32 @@ export function SalesReferrals({ communityId }: { communityId: string }) {
                 </thead>
                 <tbody className="divide-y divide-line-soft">
                   {data.plans.map((p) => {
-                    const platform = Math.round((p.priceKobo * data.platformPercent) / 100);
-                    const ref = Math.min(p.priceKobo - platform, Math.round((p.priceKobo * pctNum) / 100));
+                    // Buyer Pays Fee: the member pays the fee on top and you keep the full price.
+                    const bpf = data.serviceFeePercent != null;
+                    const platform = Math.round((p.priceKobo * (data.serviceFeePercent ?? data.platformPercent)) / 100);
+                    const buyerPays = bpf ? p.priceKobo + platform : p.priceKobo;
+                    const yourShare = bpf ? p.priceKobo : p.priceKobo - platform;
+                    const ref = Math.min(yourShare, Math.round((p.priceKobo * pctNum) / 100));
                     return (
                       <tr key={p.id}>
                         <td className="px-3 py-2 font-semibold">{p.name}</td>
-                        <td className="px-3 py-2">{naira(p.priceKobo)}</td>
+                        <td className="px-3 py-2">{naira(buyerPays)}</td>
                         <td className="px-3 py-2">{naira(platform)}</td>
                         <td className="px-3 py-2">{enabled ? naira(ref) : "—"}</td>
-                        <td className="px-3 py-2">{enabled ? naira(p.priceKobo - platform - ref) : "—"}</td>
-                        <td className="px-3 py-2">{naira(p.priceKobo - platform)}</td>
+                        <td className="px-3 py-2">{enabled ? naira(yourShare - ref) : "—"}</td>
+                        <td className="px-3 py-2">{naira(yourShare)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <p className="mt-1.5 text-[11.5px] text-ink-3">A change applies to checkouts started after you save. Renewals charged automatically don&apos;t pay referral commission.</p>
+            <p className="mt-1.5 text-[11.5px] text-ink-3">
+              {data.serviceFeePercent != null
+                ? `You're on Buyer Pays Fee: members pay a ${data.serviceFeePercent}% service charge on top at checkout, and you keep 100% of the price (less any referral commission). `
+                : ""}
+              A change applies to checkouts started after you save. Renewals charged automatically don&apos;t pay referral commission.
+            </p>
           </div>
         )}
         {data.isOwner ? (

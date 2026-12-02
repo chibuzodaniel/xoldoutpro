@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { chargeSavedCard, verifyTransaction } from "@/lib/flutterwave";
 import { notifyUsers } from "@/lib/notifications/create";
 import { DAY_MS } from "@/lib/communities/constants";
-import { finalizeMembershipPayment } from "@/lib/communities/payments";
+import { finalizeMembershipPayment, membershipCharge } from "@/lib/communities/payments";
 
 // Daily renewals for paid community memberships (v2, 2026-11-09) — the same
 // rules as catalog subscriptions (lib/subscriptions/renewals.ts), run from
@@ -26,7 +26,7 @@ export async function runMembershipRenewals(now = Date.now()) {
       planId: { not: null },
       expiresAt: { gt: new Date(now), lte: new Date(now + LEAD_DAYS * DAY_MS) },
     },
-    include: { group: { select: { name: true } }, user: { select: { deletedAt: true } } },
+    include: { group: { select: { name: true, creatorId: true } }, user: { select: { deletedAt: true } } },
     take: BATCH,
   });
 
@@ -55,6 +55,8 @@ export async function runMembershipRenewals(now = Date.now()) {
     if (m.cardToken && m.cardProcessor === "flutterwave" && m.cardEmail) {
       try {
         const processorRef = `mem-renew-${m.userId}-${plan.id}-${Date.now()}`;
+        // Same price rule as a first purchase: Buyer Pays Fee communities add the service charge.
+        const price = await membershipCharge(m.group.creatorId, plan.priceKobo);
         const payment = await db.payment.create({
           data: {
             membershipUserId: m.userId,
@@ -63,14 +65,15 @@ export async function runMembershipRenewals(now = Date.now()) {
             membershipAutoRenew: true,
             processor: "flutterwave",
             processorRef,
-            amountKobo: plan.priceKobo,
+            amountKobo: price.amountKobo,
+            membershipFeeKobo: price.feeKobo,
             status: "INITIATED",
           },
         });
         const charge = await chargeSavedCard({
           token: m.cardToken,
           email: m.cardEmail,
-          amountKobo: plan.priceKobo,
+          amountKobo: price.amountKobo,
           txRef: processorRef,
           narration: `XOLDOUT ${m.group.name} membership`,
         });

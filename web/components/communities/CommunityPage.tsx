@@ -50,6 +50,7 @@ type Detail = {
   };
   channels: Channel[];
   plans: CommunityPlan[];
+  serviceFeePercent?: number | null;
   viewer: {
     signedIn: boolean;
     isOwner: boolean;
@@ -367,6 +368,7 @@ export function CommunityPage({ id }: { id: string }) {
         currentPlanId={m?.planId ?? null}
         inviteCode={invite}
         onJoined={() => load()}
+        serviceFeePercent={data.serviceFeePercent}
       />
 
       <ReportSheet

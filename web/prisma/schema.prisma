@@ -1562,6 +1562,12 @@ model Payment {
   // Membership refunds (2026-12-01): set once, by the guarded update that
   // starts a refund, so the same payment can never be refunded twice.
   refundedAt               DateTime?
+  // Membership Buyer Pays Fee (2026-12-02): when the community's owner is on
+  // BUYER_PAYS_FEE, the service charge added on top of the plan price at
+  // checkout (amountKobo = price + this). Fixed at checkout; the owner nets
+  // the price and XOLDOUT keeps this. Null = the old model (commission out of
+  // the owner's share).
+  membershipFeeKobo        Int?
 }
 
 // The header bell — deliberately transactional/money-related only (a sale

@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { startProcessorCheckout, type Gateway } from "@/lib/commerce/processorCheckout";
 import { COMMISSION_RATE } from "@/lib/commerce/constants";
+import { getCreatorPlanSettings } from "@/lib/commerce/creatorPlans";
 import { notifyUsers } from "@/lib/notifications/create";
 import { cycleDays, DAY_MS, isMembershipActive } from "@/lib/communities/constants";
 import { creditReferralInTx, markReferralFailed, recordPendingReferral } from "@/lib/communities/referrals";
@@ -16,6 +17,28 @@ export class MembershipUnavailableError extends Error {}
 export async function getMembershipCommissionRate(client: Prisma.TransactionClient | typeof db = db): Promise<number> {
   const row = await client.platformSettings.findUnique({ where: { id: "singleton" }, select: { commissionMembershipPercent: true } });
   return (row?.commissionMembershipPercent ?? Math.round(COMMISSION_RATE * 100)) / 100;
+}
+
+/**
+ * What a member is charged for a plan (2026-12-02: "the community card under
+ * the Buyer Pays Fee plan"). Memberships follow the community owner's creator
+ * plan, the same rule as product sales (lib/commerce/creatorPlans.ts's
+ * computeCreatorPlanCheckout): an owner on BUYER_PAYS_FEE has the service
+ * charge (PlatformSettings.buyerPaysFeePercent) added on top at checkout and
+ * nets 100% of the price; any other plan charges the price and takes the
+ * commission out of the owner's share, as before.
+ */
+export async function membershipCharge(ownerId: string, priceKobo: number): Promise<{ amountKobo: number; feeKobo: number | null; feePercent: number | null }> {
+  const owner = await db.user.findUnique({ where: { id: ownerId }, select: { creatorPlan: true } });
+  if (owner?.creatorPlan !== "BUYER_PAYS_FEE" || priceKobo <= 0) return { amountKobo: priceKobo, feeKobo: null, feePercent: null };
+  const { buyerPaysFeePercent } = await getCreatorPlanSettings();
+  const feeKobo = Math.round((priceKobo * buyerPaysFeePercent) / 100);
+  return { amountKobo: priceKobo + feeKobo, feeKobo, feePercent: buyerPaysFeePercent };
+}
+
+/** The service-charge % a community's members pay on top, or null if its owner isn't on Buyer Pays Fee. */
+export async function membershipFeePercent(ownerId: string): Promise<number | null> {
+  return (await membershipCharge(ownerId, 100)).feePercent;
 }
 
 /** Members currently on this plan (active ones only) — for capacity checks. */
@@ -52,6 +75,7 @@ export async function startMembershipCheckout(args: {
   if (!plan || plan.priceKobo <= 0) throw new MembershipUnavailableError("This plan isn't available any more");
 
   const processorRef = `mem-${args.member.id}-${plan.id}-${Date.now()}`;
+  const charge = await membershipCharge(plan.group.creatorId, plan.priceKobo);
   const payment = await db.payment.create({
     data: {
       membershipUserId: args.member.id,
@@ -60,7 +84,8 @@ export async function startMembershipCheckout(args: {
       membershipAutoRenew: plan.cycle === "ONE_TIME" ? false : args.autoRenew,
       processor: args.gateway,
       processorRef,
-      amountKobo: plan.priceKobo,
+      amountKobo: charge.amountKobo,
+      membershipFeeKobo: charge.feeKobo,
       status: "INITIATED",
     },
     select: { id: true },
@@ -76,7 +101,7 @@ export async function startMembershipCheckout(args: {
   const checkoutUrl = await startProcessorCheckout({
     gateway: args.gateway,
     txRef: processorRef,
-    amountKobo: plan.priceKobo,
+    amountKobo: charge.amountKobo,
     customerEmail: args.member.email,
     customerName: args.member.displayName,
     redirectUrl: `${args.origin}/communities/callback`,
@@ -93,6 +118,8 @@ type PaymentForMembership = {
   membershipGroupId: string | null;
   membershipPlanId: string | null;
   membershipAutoRenew: boolean | null;
+  /** Buyer Pays Fee service charge included in amountKobo (null on the old model). */
+  membershipFeeKobo?: number | null;
 };
 type VerifiedResult = {
   id: number | string;
@@ -170,9 +197,20 @@ export async function finalizeMembershipPayment(
     // An approved application is used up once paid for.
     await tx.joinRequest.deleteMany({ where: { groupId, userId, status: "APPROVED" } });
 
-    const owner = await tx.user.findUnique({ where: { id: group.creatorId }, select: { creatorPlan: true } });
-    const rate = owner?.creatorPlan === "LIMITED" ? 0 : await getMembershipCommissionRate(tx);
-    const commissionKobo = Math.round(payment.amountKobo * rate);
+    // Buyer Pays Fee (payment.membershipFeeKobo, fixed at checkout): the
+    // service charge the member paid on top is XOLDOUT's cut, so the owner
+    // nets exactly the plan price — recorded like a product sale on that plan
+    // (gross credit incl. the charge, the charge as the commission row).
+    // Otherwise the commission comes out of the owner's share, as before.
+    const feeKobo = payment.membershipFeeKobo ?? null;
+    let commissionKobo: number;
+    if (feeKobo != null) {
+      commissionKobo = feeKobo;
+    } else {
+      const owner = await tx.user.findUnique({ where: { id: group.creatorId }, select: { creatorPlan: true } });
+      const rate = owner?.creatorPlan === "LIMITED" ? 0 : await getMembershipCommissionRate(tx);
+      commissionKobo = Math.round(payment.amountKobo * rate);
+    }
     const base = { userId: group.creatorId, membershipGroupId: groupId, paymentId: payment.id, status: "AVAILABLE" as const, availableAt: null };
     await tx.walletLedgerEntry.createMany({
       data: [
@@ -180,10 +218,11 @@ export async function finalizeMembershipPayment(
         ...(commissionKobo > 0 ? [{ ...base, amountKobo: -commissionKobo, kind: "MEMBERSHIP_COMMISSION_FEE" as const }] : []),
       ],
     });
-    // Referral split, out of the owner's net (lib/communities/referrals.ts).
+    // Referral split, out of the owner's net (lib/communities/referrals.ts),
+    // worked out on the plan price — never on the service charge.
     const referral = await creditReferralInTx(tx, {
       paymentId: payment.id,
-      paidKobo: payment.amountKobo,
+      paidKobo: payment.amountKobo - (feeKobo ?? 0),
       ownerId: group.creatorId,
       groupId,
       ownerNetKobo: payment.amountKobo - commissionKobo,

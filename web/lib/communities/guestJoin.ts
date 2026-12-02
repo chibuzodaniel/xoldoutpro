@@ -8,7 +8,7 @@ import { startProcessorCheckout, type Gateway } from "@/lib/commerce/processorCh
 import { sendGuestMembershipEmail } from "@/lib/email";
 import { notifyUsersAfterResponse } from "@/lib/notifications/create";
 import { isMembershipActive, membershipState } from "@/lib/communities/constants";
-import { getJoinablePlan, MembershipUnavailableError } from "@/lib/communities/payments";
+import { getJoinablePlan, membershipCharge, MembershipUnavailableError } from "@/lib/communities/payments";
 import { ensureCardCode } from "@/lib/communities/card";
 import { recordPendingReferral } from "@/lib/communities/referrals";
 
@@ -103,6 +103,8 @@ export async function startGuestMembership(args: {
   }
 
   const ref = `gmem-${user.id}-${plan.id}-${Date.now()}`;
+  // Buyer Pays Fee communities add the service charge on top (lib/communities/payments.ts).
+  const charge = await membershipCharge(plan.group.creatorId, plan.priceKobo);
   const payment = await db.payment.create({
     data: {
       membershipUserId: user.id,
@@ -112,7 +114,8 @@ export async function startGuestMembership(args: {
       membershipAutoRenew: false,
       processor: args.gateway,
       processorRef: ref,
-      amountKobo: plan.priceKobo,
+      amountKobo: charge.amountKobo,
+      membershipFeeKobo: charge.feeKobo,
       status: "INITIATED",
     },
     select: { id: true },
@@ -122,7 +125,7 @@ export async function startGuestMembership(args: {
   const checkoutUrl = await startProcessorCheckout({
     gateway: args.gateway,
     txRef: ref,
-    amountKobo: plan.priceKobo,
+    amountKobo: charge.amountKobo,
     customerEmail: email,
     customerName: name,
     redirectUrl: `${args.origin}/join/${args.groupId}/welcome`,

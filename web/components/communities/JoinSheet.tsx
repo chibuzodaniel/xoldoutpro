@@ -40,6 +40,7 @@ export function JoinSheet({
   currentPlanId,
   inviteCode,
   onJoined,
+  serviceFeePercent,
 }: {
   open: boolean;
   onClose: () => void;
@@ -52,6 +53,8 @@ export function JoinSheet({
   currentPlanId?: string | null;
   inviteCode?: string | null;
   onJoined: (status: "JOINED" | "PENDING") => void;
+  /** Buyer Pays Fee communities (2026-12-02): % added on top of the price at checkout. */
+  serviceFeePercent?: number | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -100,7 +103,9 @@ export function JoinSheet({
       ? "Apply to join"
       : selected.priceKobo === 0
         ? "Join for free"
-        : `${currentPlanId === selected.id ? "Renew" : "Continue"} · ${naira(selected.priceKobo)}`;
+        : `${currentPlanId === selected.id ? "Renew" : "Continue"} · ${naira(
+            selected.priceKobo + (serviceFeePercent ? Math.round((selected.priceKobo * serviceFeePercent) / 100) : 0),
+          )}${serviceFeePercent ? ` incl. ${serviceFeePercent}% service charge` : ""}`;
 
   return (
     <>
