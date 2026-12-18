@@ -108,8 +108,11 @@ export default function EditProfilePage() {
   const closeLogout = useCallback(() => setLogoutOpen(false), []);
 
   async function handleLogout() {
-    if (firebaseAuth) await signOut(firebaseAuth);
-    router.push("/login");
+    // Logging out lands on Discover (explicit ask, 2026-12-18), as a full page
+    // load: it wins over the app shell's own signed-out redirect to /login,
+    // and leaves no state from the old session behind.
+    if (firebaseAuth) await signOut(firebaseAuth).catch(() => {});
+    window.location.replace("/discover");
   }
 
   if (!appUser) return <LoadingSpinner full size="lg" />;

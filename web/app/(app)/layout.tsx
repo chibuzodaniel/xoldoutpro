@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { signOut } from "firebase/auth";
+import { firebaseAuth } from "@/lib/firebase/client";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -27,6 +29,39 @@ const PUBLIC_PREFIXES = ["/r/", "/b/", "/e/", "/m/"];
 // what to render for every combination of signed-out/non-moderator/moderator.
 const SELF_GATED = new Set(["/moderation"]);
 
+function AccountLoadFailed({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="text-[16px] font-semibold">We couldn&apos;t load your account.</p>
+      <p className="max-w-xs text-[14px] text-ink-3">Check your connection and try again.</p>
+      <div className="flex gap-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void onRetry().finally(() => setBusy(false));
+          }}
+          className="rounded-full bg-red px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+        >
+          {busy ? "Trying…" : "Try again"}
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            if (firebaseAuth) await signOut(firebaseAuth).catch(() => {});
+            window.location.replace("/discover");
+          }}
+          className="rounded-full border border-line px-5 py-3 text-sm font-bold"
+        >
+          Log out
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function isPublicPath(pathname: string) {
   return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
@@ -34,7 +69,7 @@ function isPublicPath(pathname: string) {
 export default function AppShellLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { firebaseUser, appUser, loading, needsOnboarding, isNewVisitor } = useAuth();
+  const { firebaseUser, appUser, loading, needsOnboarding, isNewVisitor, syncFailed, refreshAppUser } = useAuth();
   const isPublic = isPublicPath(pathname ?? "");
   const isSelfGated = SELF_GATED.has(pathname ?? "");
 
@@ -65,6 +100,8 @@ export default function AppShellLayout({ children }: { children: React.ReactNode
     return <LoadingSpinner full size="lg" />;
   }
   if (!isPublic && !isSelfGated && (!firebaseUser || !appUser)) {
+    // Signed in but the account wouldn't load: offer a way out instead of an endless logo.
+    if (firebaseUser && syncFailed) return <AccountLoadFailed onRetry={refreshAppUser} />;
     return <LoadingSpinner full size="lg" />;
   }
 

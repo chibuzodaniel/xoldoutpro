@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { buildOgMetadata } from "@/lib/og";
 import { CommunityPage } from "@/components/communities/CommunityPage";
@@ -29,5 +30,12 @@ export default async function GroupDetailPage({
 }) {
   const [{ id }, { channel }] = await Promise.all([params, searchParams]);
   void channel;
+  // A link by handle (/groups/redhouseclub, as the join page advertises it):
+  // send it to the id address everything else here uses. Ids never match
+  // the handle pattern, so a normal id link costs no query.
+  if (/^[a-z0-9_.]{3,30}$/i.test(id) && !/^c[a-z0-9]{24}$/.test(id)) {
+    const byHandle = await db.fanbaseGroup.findFirst({ where: { handle: id.toLowerCase() }, select: { id: true } });
+    if (byHandle) redirect(`/groups/${byHandle.id}`);
+  }
   return <CommunityPage id={id} />;
 }

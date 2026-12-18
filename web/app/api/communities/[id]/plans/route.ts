@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser, AuthError } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -30,7 +31,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { user } = await requireUser(req);
     const { id } = await params;
     const { plans } = bodySchema.parse(await req.json());
-    const group = await db.fanbaseGroup.findUnique({ where: { id }, select: { creatorId: true } });
+    const group = await db.fanbaseGroup.findUnique({ where: { id }, select: { creatorId: true, handle: true } });
     if (!group) return NextResponse.json({ error: "Not found" }, { status: 404 });
     if (group.creatorId !== user.id) return NextResponse.json({ error: "Only the owner can change plans" }, { status: 403 });
 
@@ -57,6 +58,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }),
     ]);
     const saved = await db.membershipPlan.findMany({ where: { groupId: id, archivedAt: null }, orderBy: { order: "asc" } });
+    // The public join page is cached for 5 minutes: show the new plans now, so nobody checks out on an old one.
+    revalidatePath(`/join/${id}`);
+    if (group.handle) revalidatePath(`/join/${group.handle}`);
     return NextResponse.json({ plans: saved });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });

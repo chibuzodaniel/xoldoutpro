@@ -42,6 +42,8 @@ type AuthState = {
   loading: boolean;
   needsOnboarding: boolean;
   refreshAppUser: () => Promise<void>;
+  /** Signed in, but the account couldn't be loaded after retries. */
+  syncFailed: boolean;
   // True exactly once per tab, for a visitor who has never signed in this
   // session and whose very first pageview this tab is (see isFirstLoadThisTab
   // below) — i.e. plausibly "just clicked a shared link," not "reloaded a
@@ -88,14 +90,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // obviously) is not "a new visitor," regardless of exactly when it fires
   // relative to that flow's own router.push("/login").
   const hasSignedInRef = useRef(false);
+  // Read through refs so syncAppUser stays the same function for the life of
+  // the tab. It used to change on every navigation, which re-subscribed
+  // onAuthStateChanged and re-ran POST /api/auth/sync on every page change
+  // (2026-12-18: wasted CPU, and a slow or failed sync left the logo spinning).
+  const pathnameRef = useRef(pathname);
+  const routerRef = useRef(router);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+    routerRef.current = router;
+  }, [pathname, router]);
+  // Signed in, but the account couldn't be loaded after retrying: the app
+  // shell shows "try again" instead of spinning forever.
+  const [syncFailed, setSyncFailed] = useState(false);
 
   const syncAppUser = useCallback(async () => {
-    const res = await apiFetch("/api/auth/sync", {
-      method: "POST",
-      body: JSON.stringify({ referralCode: consumeReferralCode() }),
-    });
-    if (!res.ok) return;
-    const data = await res.json();
+    const uid = firebaseAuth?.currentUser?.uid;
+    if (!uid) return;
+    setSyncFailed(false);
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 800 * attempt));
+      res = await apiFetch("/api/auth/sync", {
+        method: "POST",
+        body: JSON.stringify({ referralCode: consumeReferralCode() }),
+      }).catch(() => null);
+      // Signed out (or into another account) while this was in flight: drop the answer.
+      if (firebaseAuth?.currentUser?.uid !== uid) return;
+      if (res?.ok || (res && res.status < 500 && res.status !== 429)) break;
+    }
+    if (!res?.ok) {
+      setSyncFailed(true);
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (!data?.user) {
+      setSyncFailed(true);
+      return;
+    }
+    const pathname = pathnameRef.current;
+    const router = routerRef.current;
     // A deleted account still has a working Firebase login (on purpose, so
     // its owner can sign back in to recover it) — send them to the recovery
     // prompt instead of exposing them to the rest of the app as "logged in".
@@ -112,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setAppUser(data.user);
     setNeedsOnboarding(Boolean(data.needsOnboarding));
-  }, [pathname, router]);
+  }, []);
 
   // Ambassador program: capture a `?ref=<code>` landing on any page, once,
   // before the very first sync call has a chance to read it back.
@@ -133,10 +167,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFirebaseUser(user);
       if (user) {
         hasSignedInRef.current = true;
-        await syncAppUser();
+        // Never let a failed sync skip setLoading(false) below.
+        await syncAppUser().catch(() => setSyncFailed(true));
       } else {
         setAppUser(null);
         setNeedsOnboarding(false);
+        setSyncFailed(false);
         if (!hasSignedInRef.current && isFirstLoadThisTab()) {
           setIsNewVisitor(true);
         }
@@ -146,7 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [syncAppUser]);
 
   return (
-    <AuthContext.Provider value={{ firebaseUser, appUser, loading, needsOnboarding, refreshAppUser: syncAppUser, isNewVisitor }}>
+    <AuthContext.Provider value={{ firebaseUser, appUser, loading, needsOnboarding, refreshAppUser: syncAppUser, isNewVisitor, syncFailed }}>
       {children}
     </AuthContext.Provider>
   );
