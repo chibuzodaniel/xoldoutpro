@@ -20,6 +20,11 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       ...(r2Hostname() ? [{ protocol: "https" as const, hostname: r2Hostname()! }] : []),
+      // Storage moved to its own domain (2026-12-18): the Cloudflare r2.dev
+      // address is rate-limited and was failing on phones. Both stay allowed
+      // so any address still saved the old way keeps working.
+      { protocol: "https" as const, hostname: "media.xoldout.app" },
+      { protocol: "https" as const, hostname: "pub-93fcb4ba9802495b87b611afb01f8437.r2.dev" },
       // Google-account avatars, used when a user signs in with Google.
       { protocol: "https" as const, hostname: "lh3.googleusercontent.com" },
     ],
