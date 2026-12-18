@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getOptionalUser, requireUser, AuthError } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -178,6 +179,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data: { ...body, ...(bannerUrl !== undefined ? { bannerUrl } : {}), ...(rotate ? { inviteCode: newInviteCode() } : {}) },
       select: { id: true, handle: true, bannerUrl: true, inviteCode: true },
     });
+    // The cached join page (/join/[id]) shows the new headline, benefits and banner now.
+    revalidatePath(`/join/${id}`);
+    if (updated.handle) revalidatePath(`/join/${updated.handle}`);
     return NextResponse.json({ community: updated });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ error: err.message }, { status: err.status });
